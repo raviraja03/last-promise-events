@@ -42,6 +42,20 @@ yarn-error.log*
 next-env.d.ts
 /src/generated/prisma
 
+# Expo / React Native (mobile app)
+apps/mobile/.expo/
+apps/mobile/dist/
+apps/mobile/web-build/
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/coverage/
+apps/mobile/credentials.json
+*.jks
+*.keystore
+*.mobileprovision
+*.p8
+*.p12
+
 # Dependencies
 node_modules/
 **/node_modules/

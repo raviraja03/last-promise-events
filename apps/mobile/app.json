@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Last Promise",
+    "slug": "last-promise",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "lastpromise",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.lastpromise.app"
+    },
+    "android": {
+      "package": "com.lastpromise.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#252322",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#252322",
+          "image": "./assets/images/last-promise-logo.png",
+          "imageWidth": 280
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

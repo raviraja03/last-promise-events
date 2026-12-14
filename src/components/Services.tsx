@@ -48,18 +48,17 @@ export default function Services() {
                   <ArrowUpRight size={20} />
                 </Link>
               </div>
-
-<div className="mt-14 text-center">
-  <Link
-    href="/services"
-    className="inline-flex items-center justify-center border border-[#D6AD60] bg-[#080808] px-8 py-4 font-heading text-xs font-medium uppercase tracking-[0.14em] text-[#F8F5EF] transition-colors hover:bg-[#D6AD60] hover:text-[#080808]"
-  >
-    Explore All Services
-  </Link>
-</div>
-
             </article>
           ))}
+        </div>
+
+        <div className="mt-14 text-center">
+          <Link
+            href="/services"
+            className="inline-flex items-center justify-center border border-[#D6AD60] bg-[#080808] px-8 py-4 font-heading text-xs font-medium uppercase tracking-[0.14em] text-[#F8F5EF] transition-colors hover:bg-[#D6AD60] hover:text-[#080808]"
+          >
+            Explore All Services
+          </Link>
         </div>
       </div>
     </section>

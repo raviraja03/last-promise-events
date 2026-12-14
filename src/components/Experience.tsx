@@ -1,4 +1,6 @@
 
+import Link from "next/link";
+
 export default function Experience() {
   return (
     <>
@@ -30,12 +32,12 @@ export default function Experience() {
               celebrations to create experiences
               that feel truly personal.
             </p>
-            <a
-              href="#contact"
+            <Link
+              href="/contact"
               className="mt-9 inline-block border-b border-champagne pb-2 text-xs uppercase tracking-widest text-champagne"
             >
               Create Something Beautiful With Us
-            </a>
+            </Link>
           </div>
         </div>
       </section>

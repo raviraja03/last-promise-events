@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
   portfolioCategories,
@@ -130,12 +131,12 @@ export default function PortfolioGallery() {
           <p className="font-heading text-3xl md:text-4xl">
             Have an extraordinary idea in mind?
           </p>
-          <a
-            href="#contact"
+          <Link
+            href="/contact"
             className="luxury-button mt-6"
           >
             Create With Us
-          </a>
+          </Link>
         </div>
       </div>
 

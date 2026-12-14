@@ -56,7 +56,9 @@ Columns: **R1** = required for the public launch. **R2** = required for the cust
 | ☑ | Admin pages redirect unauthenticated users to login (verified: `/admin` and `/admin/enquiries` → 307) | ● | |
 | ☑ | Admin APIs return 401 without a session (verified GET list and PATCH detail) | ● | |
 | ☑ | Public enquiry API rejects a foreign Origin (403), wrong content type (415) and invalid payload (422) | ● | |
-| ☐ | Security headers present: HSTS, CSP, `frame-ancestors 'none'`, `nosniff`, Referrer-Policy, Permissions-Policy; `X-Powered-By` removed | ● | ● |
+| ☑ | Security headers present: HSTS, CSP, `frame-ancestors 'none'`, `nosniff`, Referrer-Policy, Permissions-Policy; `X-Powered-By` removed (T5, `curl -I` on `/`, `/contact`, `/services/weddings`, `/admin/login`, `/api/admin/enquiries`, 2026-12-14) | ● | ● |
+| ☐ | Browser console shows no CSP violations on `/`, `/contact` (full submit), `/services/*`, `/admin/*` (not yet checked in a real browser; static scan found no external resources) | ● | ● |
+| ☐ | After HTTPS is confirmed on every subdomain, consider raising HSTS to `includeSubDomains` (currently `max-age=31536000` only) | | |
 | ☐ | Rate-limit IP comes from the host's trusted header only; spoofed `X-Forwarded-For` cannot bypass the limits | ● | ● |
 | ☐ | Admin login is throttled in production (9th attempt within 15 min returns 429) | ● | |
 | ☐ | Cookies are `Secure`, `HttpOnly` and `SameSite=Lax` in production (inspect in browser) | ● | ● |
@@ -98,7 +100,8 @@ Columns: **R1** = required for the public launch. **R2** = required for the cust
 | ☐ | Admin alert email received |
 | ☐ | Admin: login, dashboard counts, search, filter, sort, paging, detail, change status, priority and notes, activity entry, logout |
 | ☐ | `/privacy` and `/terms` live with approved text |
-| ☐ | Branded 404 for unknown URLs; branded error page |
+| ☑ | Branded 404 for unknown URLs (T4: `/nope` and `/services/nope` return 404 with branded page, single title, `noindex`) |
+| ☐ | Branded error page shown when a page throws (T4 `error.tsx`/`global-error.tsx` added; not yet triggered in a browser) |
 | ☐ | Concept-gallery disclaimer still visible; no invented clients, testimonials or awards anywhere |
 
 ### R2

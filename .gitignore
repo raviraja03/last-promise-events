@@ -77,3 +77,6 @@ build/
 # Logs
 *.log
 npm-debug.log*
+
+# Local uploads (STORAGE_DRIVER=local)
+/storage/

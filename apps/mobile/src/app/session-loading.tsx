@@ -1,11 +1,11 @@
 import { Redirect } from 'expo-router';
 
+import { LoadingState } from '@lp/ui-native';
+
 import { useSessionStore } from '@/features/auth/state/useSessionStore';
-import { LoadingState } from '@/shared/ui/LoadingState';
 
 export default function SessionLoadingRoute() {
   const status = useSessionStore((state) => state.status);
-  if (status === 'authenticated') return <Redirect href="/(app)/(tabs)/home" />;
-  if (status === 'unauthenticated' || status === 'unavailable') return <Redirect href="/(public)/welcome" />;
+  if (status !== 'restoring') return <Redirect href="/home" />;
   return <LoadingState label="Restoring your session…" />;
 }

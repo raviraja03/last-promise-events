@@ -27,7 +27,7 @@ export default function AdminNavigation({ email }: { email: string }) {
     }
   }
 
-  const links = [{ href: "/admin", label: "Overview" }, { href: "/admin/enquiries", label: "Enquiries" }];
+  const links = [{ href: "/admin", label: "Overview" }, { href: "/admin/enquiries", label: "Enquiries" }, { href: "/admin/vendors", label: "Vendors" }, { href: "/admin/reviews", label: "Reviews" }];
   return <header className="border-b border-white/10 bg-[#080808] text-[#F8F5EF]">
     <nav aria-label="Admin navigation" className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
       <Link href="/admin" className="font-heading text-sm tracking-[0.15em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D6AD60]">LAST PROMISE <span className="text-[#D6AD60]">/ ADMIN</span></Link>

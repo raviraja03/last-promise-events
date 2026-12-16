@@ -1,0 +1,13 @@
+{
+  "name": "@lp/ui-native",
+  "version": "0.0.0",
+  "private": true,
+  "description": "React Native components built on @lp/brand tokens, shared by the Consumer and Partner apps.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1"
+  }
+}

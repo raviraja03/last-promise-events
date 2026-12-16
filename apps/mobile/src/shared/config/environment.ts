@@ -1,17 +1,14 @@
+import { isSecureOrLocalUrl, trimTrailingSlashes } from '@lp/utils';
+
+/**
+ * Local development: on the Android emulator, `localhost` reaches the host machine once the port is
+ * forwarded with `adb reverse tcp:3300 tcp:3300` (see apps/mobile/README.md).
+ */
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim() ?? '';
 
-function isValidApiUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  } catch {
-    return false;
-  }
-}
-
 export const environment = {
-  apiBaseUrl: apiBaseUrl.replace(/\/+$/, ''),
-  hasApiBaseUrl: apiBaseUrl.length > 0 && isValidApiUrl(apiBaseUrl),
+  apiBaseUrl: trimTrailingSlashes(apiBaseUrl),
+  hasApiBaseUrl: apiBaseUrl.length > 0 && isSecureOrLocalUrl(apiBaseUrl),
 } as const;
 
 export function requireApiBaseUrl() {

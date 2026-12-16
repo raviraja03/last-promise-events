@@ -20,7 +20,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@lp/contracts": ["./packages/contracts/src/index.ts"],
+      "@lp/utils": ["./packages/utils/src/index.ts"]
     }
   },
   "include": [
@@ -31,5 +33,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "apps/mobile"]
+  "exclude": ["node_modules", "apps", "packages"]
 }

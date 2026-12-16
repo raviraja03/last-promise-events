@@ -10,12 +10,29 @@
       ],
       "@/assets/*": [
         "./assets/*"
-      ]
+      ],
+      "@lp/api-client": ["../../packages/api-client/src/index.ts"],
+      "@lp/brand": ["../../packages/brand/src/index.ts"],
+      "@lp/brand/assets/*": ["../../packages/brand/assets/*"],
+      "@lp/contracts": ["../../packages/contracts/src/index.ts"],
+      "@lp/mobile-core": ["../../packages/mobile-core/src/index.ts"],
+      "@lp/ui-native": ["../../packages/ui-native/src/index.ts"],
+      "@lp/utils": ["../../packages/utils/src/index.ts"],
+      "@tanstack/react-query": ["./node_modules/@tanstack/react-query/build/modern/index.d.ts"],
+      "expo-secure-store": ["./node_modules/expo-secure-store"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-native": ["./node_modules/react-native/types_generated/index.d.ts"],
+      "react-native-safe-area-context": ["./node_modules/react-native-safe-area-context"],
+      "zod": ["./node_modules/zod/index.d.cts"],
+      "zustand": ["./node_modules/zustand/index.d.ts"]
     }
   },
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    "../../packages/*/src/**/*.ts",
+    "../../packages/*/src/**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ]

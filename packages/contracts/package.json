@@ -1,0 +1,11 @@
+{
+  "name": "@lp/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "zod schemas and types shared by the /api/v1 server and its clients.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "zod": "^4.6.7"
+  }
+}

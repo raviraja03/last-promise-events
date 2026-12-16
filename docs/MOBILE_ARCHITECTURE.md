@@ -3,6 +3,8 @@
 **Audit date:** 2026-11-24  
 **Status:** Day 1 foundation implemented; customer and host workflows are not implemented.
 
+> **Superseded for structure (2026-12-16):** shared code now lives in `packages/@lp/*` (M1). The `src/shared/theme`, `src/shared/providers`, most of `src/shared/ui` and `src/features/auth/session` described below moved into those packages. The current architecture is in `docs/mobile/ARCHITECTURE.md`.
+
 ## Repository and current platform audit
 
 - The Git root is this repository, `lastpromiseevents`, and its `origin` points to `raviraja03/last-promise-events`. There are no nested Git roots. Work is on `feat/mobile-foundation`; the working tree was clean before this work. No push or main-branch update is part of this task.

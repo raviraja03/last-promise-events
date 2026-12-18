@@ -3,13 +3,13 @@
 **Created:** 2026-12-18 · Kept current at every gate.
 
 **Phase 0 verdict (founder, 2026-12-18):** **PASS WITH ACCEPTED RISKS.**
-**Phase 1:** **BLOCKED** until (a) D6–D17 are each decided or explicitly deferred, and (b) the founder gives explicit approval (gate G1, `RELEASE_1_EXECUTION_PLAN.md` §3B).
+**Phase 1:** G1 is satisfied (D1–D17 are decided or deferred, 2026-12-18). **Milestone 1.1 only is authorised.** Each later milestone needs separate approval. No production change, migration or deployment is authorised.
 
 ## 1. Decided
 
 | ID | Decision (founder, 2026-12-18) | Applied in | Migration impact | Business impact |
 |---|---|---|---|---|
-| **D1** | `launching-soon` is the R1 development branch. Verify a clean tree and the exact commit. No merge or push without approval. | Plan §1, Audit §2.1, RISK-P01 closed | Commit verified: `38a298f3f88c2939cd3136e7113cb58a51c4bd3d`. The local tree is **not clean** (untracked `docs/`) and is checked out on `development`. The switch and docs commit are Phase 1 step 1. | Settles the code baseline. The mobile app, identity and packages are reused, so less rework. |
+| **D1** | `launching-soon` is the R1 development branch. Verify a clean tree and the exact commit. No merge or push without approval. | Plan §1, Audit §2.1, RISK-P01 closed | Commit verified: `38a298f3f88c2939cd3136e7113cb58a51c4bd3d`. Switched with `git switch -c launching-soon --track origin/launching-soon` on 2026-12-18, after a hash-verified backup of `docs/` outside the repository. The docs are committed locally (`03e0c1f`, `38700e2`) and not pushed. | Settles the code baseline. The mobile app, identity and packages are reused, so less rework. |
 | **D2** | Retain the marketplace code. Exclude it from R1. Never delete tables, migrations, APIs or data. Isolate it. | ADR-011, ADR-003, ADR-005 §4, API plan §7, RISK-P02 closed, new RISK-D08 | **No renames or drops.** R1 uses `catalogue_events` instead of `events`. Shared tables (users, sessions, audit, media, push) change **additively only**. Runtime flags `FEATURE_MARKETPLACE` and `EXPO_PUBLIC_FEATURE_MARKETPLACE`; marketplace tests stay in CI. About +0.5 ew. | The R2 asset is preserved. Users and store reviewers never see it in R1. Small ongoing maintenance cost. |
 | **D3** | NestJS + TypeScript modular monolith. No microservices. Incremental migration. Existing functionality stays operational until its replacement is tested and approved. | ADR-004, RISK-A01 closed | A new `apps/api` and `apps/worker`. Legacy Next.js routes are retired one by one, first disabled by flag, then deleted in a later approved PR. The marketplace routes stay in place. | Matches the TRD (guards, OpenAPI, workers). A strangler migration means no service gap during the transition. |
 | **D4** | npm workspaces + Turborepo. Layout: `apps/{customer-web, admin-web, mobile, api, worker}` + `packages/*`. Preserve the code and migrate incrementally. | ADR-001, ADR-002, RISK-T08 reduced | Five ordered PRs (ADR-001 §2). The website moves to `apps/customer-web` along with the deploy-path change. A single root `package-lock.json`. | Keeps the npm-only rule, so lower tooling risk than pnpm. |
@@ -20,7 +20,7 @@
 - WhatsApp is out of R1 (C3).
 - Marketplace data and functionality are preserved (D2).
 - R1 scope = customer web, mobile, event management, bookings, payments, tickets, check-in, admin, CRM and RBAC.
-- No implementation while D6–D17 are unresolved (G1).
+- No implementation while D6–D17 are unresolved (G1). Satisfied on 2026-12-18 (§3).
 - No push, merge, deploy or production change.
 
 ## 2. Document conflicts C1–C8: resolved
@@ -33,30 +33,40 @@
 | C4 | Permission action names differ between the PRD and the TRD | The registry uses the PRD superset (`cancel`, `postpone`, `refund`, `adjust`, `check_in`, `undo_check_in`); every TRD action maps onto it | Architecture (superset is lossless) |
 | C5 | PRD "no native admin app" vs TRD camera permission | Admin-web browser scanner; no camera permission in the customer app | ADR-003; devices in D10 |
 | C6 | The Milestones document expects `docs/PRD.md` etc. | **Renamed** with `git mv` (D17, 2026-12-18); all references updated; content unchanged. | D17 |
-| C7 | "R1/R2" in `docs/launch/*` means the website launch gates | In this documentation set "R1" always means PRD Release 1. A historical banner is added in Phase 1. | ADR-011 §6 |
+| C7 | "R1/R2" in `docs/launch/*` means the website launch gates | In this documentation set "R1" always means PRD Release 1. A historical banner is added to `docs/launch/*` and `docs/mobile/*` in a later Phase 1 documentation milestone (1.11). | ADR-011 §6 |
 | C8 | PRD "SMS as selected" vs NOT-03 SMS/OTP in R1 | SMS in R1 for OTP and critical transactional messages, **conditional on DLT**. If DLT is late, OTP falls back to email and the gap is reported. | D7 |
 
-## 3. Open decisions D6–D17: register for founder approval
+## 3. Decisions D6–D17: decided or deferred (founder, 2026-12-18, second approval)
 
-**Each needs one of three answers: *Approve recommendation*, *Decide differently*, or *Defer to phase X*.** G1 requires every row to have one.
+The founder approved the recommendations below, with the clarifications recorded here. **Gate G1 is satisfied:** every decision from D1 to D17 is now decided or explicitly deferred. **Only Milestone 1.1 is authorised.** Each later Phase 1 milestone needs its own approval, and no production change, database migration or deployment is authorised.
 
-| ID | Decision | Recommendation | Business impact | Technical impact | Needed by | If deferred |
-|---|---|---|---|---|---|---|
-| **D6** | Payment gateway, checkout mode, capture | **Razorpay, hosted checkout, auto-capture** | Merchant onboarding (KYC) takes calendar time, so start it now. Fees are per Razorpay's current rates (to verify). | Hosted checkout keeps card data off our systems (lighter PCI scope) and needs no native SDK. Webhook-authoritative state machine (ADR-008). | Onboarding: now. Build: Phase 5. | Phase 5 slips one-for-one with any onboarding delay |
-| **D7** | Providers: email, SMS + DLT, push, maps, analytics, error monitoring | Choose a transactional email provider with an Indian deliverability record; an SMS provider with **DLT registration started now**; Expo push (→ FCM/APNs); Sentry; maps and analytics chosen in Phase 4 | Recurring provider costs. DLT registration is legally required for commercial SMS in India and takes weeks. | Email is a Phase 2 prerequisite (OTP, invitations). Provider adapters behind interfaces. | Email: Phase 2. SMS: Phase 2/9. Maps: Phase 4. | Email OTP only. Phone OTP is reported as a PRD gap. |
-| **D8** | Customer authentication | **Phone + email OTP, optional password, guest checkout with a verified contact, no social login in R1** | Low-friction sign-up raises conversion. Guest checkout reduces cart abandonment. | One identity table. OTP rate limiting and anti-enumeration. Social login is deferred, which avoids extra store-review work. | Phase 2 | Phase 2 cannot finish its auth flows |
-| **D9** | Role owners, default grants, approval thresholds, MFA | **TOTP MFA for all staff except read-only Viewers.** Engineering drafts the 10 role templates in Phase 2; the founder sets the refund and discount thresholds. | Controls fraud and insider risk on refunds and exports | Seeds for the role templates. The thresholds are settings, not code. | Phase 2 | Phase 2 ships with conservative defaults (Super Admin approves everything) |
-| **D10** | Check-in devices, network, offline | **Admin-web scanner on staff phones. No offline mode in R1.** A paper or manual-lookup fallback. | No hardware spend; uses existing phones | Browser camera API; atomic single-use check-in. Offline needs conflict resolution, so R2. | Phase 6 | Phase 6 UAT cannot run |
-| **D11** | Fee model, GST, refund policy, hold TTL, purchase limits | **CA review of GST and the fee model. Hold TTL 10 min. Per-order limit (e.g. 10).** Refund policy per event type. | Directly sets revenue, tax compliance and customer trust | Settings drive the checkout arithmetic and refund rules. Tax rates are versioned. | Phase 5 | Phase 5 blocked: prices and tax cannot be computed |
-| **D12** | First 3–5 event formats; service catalogue; positioning | **A business decision.** Engineering recommends picking formats that use only R1 capabilities (ticketed and RSVP). | Defines the launch offer and the content to write | Seeds the categories and tags; the CMS content | Phase 4 | Phase 4 builds with placeholder taxonomy; no launch content |
-| **D13** | Domains and identifiers | **`admin.lastpromiseevents.com`, `api.lastpromiseevents.com`. Confirm ownership of `com.lastpromise.app`. Apple and Google org accounts held by the company.** | Store accounts under the company protect ownership | DNS, TLS, nginx server blocks. Hostname separation fixes RISK-T11. | Phase 1 | Phase 1 cannot deploy the api or admin-web to staging |
-| **D15** | Legal: privacy (DPDP Act), terms, refund policy, safety and code of conduct, retention | **Engage counsel now.** Also decide on data residency (affects R2 vs S3). | Legal exposure; store submission requires a privacy policy | Retention drives `deleted_at` and purge jobs. Residency drives the storage choice. | Storage: Phase 1. Policies: Phase 5 and launch. | Launch blocked (Milestones launch gate) |
-| **D16** | Team size, launch-date re-baseline, pilot KPIs, budget | **Plan on 2–3 engineers plus part-time QA and design.** Re-baseline after Phase 1 from measured velocity (49–79 ew ≈ 4–9 months). | Sets the launch date and burn | Determines how many phases can run in parallel (§5.2 critical path) | Phase 1 | Plans assume 2 engineers (the slower end) |
-| **D17** | Rename the docs to `docs/PRD.md`, `docs/TRD.md`, `docs/RELEASE_1_MILESTONES.md` | **Yes**, with `git mv` in the Phase 1 docs commit (history kept) | None | Path references updated in one PR | Phase 1 | Keep the long names; references already work (C6) |
+### 3.1 Decided
 
-**Can start now, before G1, with no engineering:**
-- Razorpay onboarding (D6)
-- SMS DLT registration (D7)
-- legal engagement (D15)
-- Apple and Google account checks (D13)
-- SSH access and the 502 fix approval (D14 / G0)
+| ID | Decision | Conditions and clarifications | Applied in |
+|---|---|---|---|
+| **D7** | Providers | **Approved:** a Sentry foundation; start Indian SMS DLT registration now; select the email provider **before Phase 2**. Provider secrets never go in source code, logs or Git. **Sentry data handling must be reviewed and sensitive-data scrubbing configured:** no request bodies, cookies, authorisation headers, OTPs, tokens or PII in events; `sendDefaultPii: false`; a `beforeSend` scrubber; server-side scrubbing rules. | ADR-010 §9, `DATA_FLOWS_AND_STORAGE.md` §4 |
+| **D13** | Domains and identifiers | **Approved:** `admin.lastpromiseevents.com` and `api.lastpromiseevents.com`. **`com.lastpromise.app` is approved only subject to** (a) verifying the identifier is available, and (b) confirming the company controls the Apple Developer and Google Play accounts. **Do not assume any DNS record, TLS certificate or app identifier already exists.** Each is verified before use. | ADR-002, ADR-003, ADR-010 §1 |
+| **D15** (storage part) | Storage technical default | **Approved as the technical default:** **AWS S3, Mumbai (`ap-south-1`)** for private files and anything containing personal data. **Cloudflare R2 only for public media, and only after legal review confirms it is suitable.** **This is a technical default, not a confirmation of legal compliance.** Data flows, storage regions, backups and third-party processing are documented for legal review. | ADR-010 §4, `DATA_FLOWS_AND_STORAGE.md` |
+| **D16** | Team and timeline | **Approved:** plan for 2–3 engineers with part-time QA. Recalculate the timeline after Phase 1 from actual progress. **No fixed launch date is committed.** | Execution plan §3 totals |
+| **D17** | Document naming | **Approved and done:** renamed with `git mv` to `docs/PRD.md`, `docs/TRD.md` and `docs/RELEASE_1_MILESTONES.md` (commit `38700e2`); references updated; content unchanged. | This log C6 |
+
+**Architecture conflicts raised by the Phase 1 prompt, resolved by the founder:**
+
+| # | Conflict | Resolution |
+|---|---|---|
+| P1-C1 | The Phase 1 prompt names `packages/shared-types`, `shared-validation`, `shared-config`, `shared-utils` and `ui`; ADR-001 keeps the existing packages | **ADR-001 is authoritative.** Keep `@lp/contracts`, `@lp/brand`, `@lp/utils`, `@lp/api-client`, `@lp/mobile-core` and `@lp/ui-native`. Add `packages/config` and `packages/db`. Do not rename existing packages. Preserve React Native Metro compatibility. |
+| P1-C2 | The Phase 1 prompt lists separate Roles, Permissions, CheckIn and Uploads modules; ADR-004 differs | **ADR-004 is authoritative:** RBAC is one module and media is one module. CMS, support, reviews, operations, reports and settings arrive in their implementation phases. |
+
+### 3.2 Deferred
+
+There are no calendar dates yet, because D16 re-baselines the timeline after Phase 1. Each deferral's **required approval date is the entry gate of the phase named**: the founder must decide it before that phase starts. The calendar date for each gate is set in the post-Phase-1 re-baseline.
+
+| ID | Deferred decision | Required approval by | Interim instruction |
+|---|---|---|---|
+| D6 | Payment gateway: final integration decision | **Phase 5 entry gate** | Preliminary Razorpay onboarding may begin now, **with no application integration**. |
+| D8 | Customer authentication methods | **Phase 2 entry gate** | None. Phase 1 builds only auth placeholders. |
+| D9 | Staff roles, permissions and limits | **Phase 2 entry gate** | The architecture supports RBAC from the start (ADR-007); no grants are seeded in Phase 1. |
+| D10 | Check-in device strategy | **Phase 6 entry gate** | — |
+| D11 | Fees, GST and refund policy | **Phase 5 entry gate**, and **CA review must be complete before any payment implementation** | — |
+| D12 | Initial event formats | **Phase 4 entry gate** | — |
+| D15 (legal part) | Privacy policy, terms, data retention, refund policy; legal suitability of R2 | **Phase 5 entry gate**, or the relevant launch gate (G-Launch) if later | Legal review uses `DATA_FLOWS_AND_STORAGE.md`. |

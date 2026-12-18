@@ -51,7 +51,7 @@
 | RISK-D06 | **Generated and AI-assisted code needs review.** Much of `launching-soon` was produced quickly, with thin tests (12 unit tests). | `tests/` | 2 | 2 | **4 High** | Eng lead | Human code review on every PR. Integration tests are added when code is ported. Do not port marketplace code into R1. | Open |
 | RISK-D07 | **Key-person and access risk.** Server access, store accounts, the domain registrar and the DB credentials may sit with a single person, and they are not documented. | Incident doc "no server access" | 2 | 3 | **6 High** | Founder | Access inventory in Phase 1 (names of systems and owners only, never secrets in docs). A shared password manager or secret store with two admins. | Open |
 | RISK-D08 | **Marketplace regression during restructuring.** The workspace moves, the shared-identity changes and the flag wrapper could break the retained marketplace, which the founder requires to stay preserved (D2). | Founder D2 + ADR-001 §2 | 2 | 2 | **4 High** | Eng lead | Marketplace tests stay in CI and run with the flag on. Additive-only changes to shared tables. Each workspace step is its own PR (gate G2). A staging smoke test with the flag on before each release. | Open |
-| RISK-D09 | **Pending decisions D6–D17 block the start.** Phase 1 cannot begin until they are decided or deferred (founder instruction 6). External lead times (Razorpay, DLT, stores, legal) run in calendar time. | Execution plan §3B G1 | 3 | 2 | **6 High** | Founder | Decide or defer D6–D17 using `DECISION_LOG.md` §3. Start the account applications (no engineering) now. | Open |
+| RISK-D09 | **Pending decisions D6–D17 block the start.** Phase 1 cannot begin until they are decided or deferred (founder instruction 6). External lead times (Razorpay, DLT, stores, legal) run in calendar time. | Execution plan §3B G1 | 3 | 2 | **6 High** | Founder | **Closed 2026-12-18:** D6–D17 decided or deferred (`DECISION_LOG.md` §3). Deferred items carry phase-entry deadlines. | **Closed** |
 | RISK-D10 | **Production fix while Phase 1 is blocked.** The site stays down until a G0-approved fix is applied. Lost enquiries and SEO decay grow daily. | `INCIDENT_502_DIAGNOSIS.md` | 3 | 2 | **6 High** | Founder / server owner | Approve the server-side read-only diagnosis and the fix plan independently of Phase 1. They are separate gates. | Open |
 
 ## 4. External dependencies (lead time outside engineering control)
@@ -82,7 +82,7 @@
 | RISK-T09 | **Version skew:** TypeScript 5 vs 6, `@types/node@20` vs Node ≥ 22.6, and EOL ESLint 9.39. Next 16.4.6, React 19.3.0, Prisma 7.10.1 and Expo 58 are pinned. Their support status was **not verified online** in Phase 0. | 2 | 1 | **2 Medium** | The Phase 1 dependency review aligns the versions and records the support windows from official sources. | 1 | Open |
 | RISK-T10 | **Tracked generated artefacts** (`src/generated/prisma`, `tsconfig.tsbuildinfo`, `next-env.d.ts` on `main`) cause noisy diffs and stale clients. **`tsc --noEmit` fails on a fresh checkout of `launching-soon`** until `prisma generate` runs (REPOSITORY_AUDIT §7 #3). | 3 | 2 | **6 High** | Untrack them in Phase 1. CI runs `prisma generate` before typecheck. | 1 | Open |
 | RISK-T11 | **Two `/api/v1` namespaces.** The legacy marketplace `/api/v1` (Next.js, kept under D2) and the new NestJS R1 `/api/v1` could collide in routing, clients or docs. The mobile base URL could point at the wrong one. | 2 | 2 | **4 High** | Separate them by hostname (customer-web host vs the `api.` host, D13). The marketplace routes are flag-gated (404 when off). Separate OpenAPI documents. The mobile config names its API base URL explicitly per build profile. | 1 | Open |
-| RISK-T12 | **Storage provider and data residency.** Cloudflare R2 may not keep data in India; the DPDP position on PII-bearing documents is still to be confirmed. | 2 | 2 | **4 High** | The R2 vs S3 evaluation (ADR-010 §4) is decided together with D15 legal input. Use the S3 API so the provider can be swapped. | 1 | Open |
+| RISK-T12 | **Storage provider and data residency.** Cloudflare R2 may not keep data in India; the DPDP position on PII-bearing documents is still to be confirmed. **Reduced by D15:** private and PII data defaults to S3 Mumbai, and R2 is public-only after legal review. The legal confirmation is still pending. | 1 | 2 | **2 Medium** (was 4 High) | The R2 vs S3 evaluation (ADR-010 §4) is decided together with D15 legal input. Use the S3 API so the provider can be swapped. | 1 | Open |
 
 ## 5A. Payment, booking and QR risks (detail)
 
@@ -126,7 +126,7 @@
 
 1. **RISK-O01 / RISK-D10** — approve SSH access for server-side read-only diagnosis, then approve or reject the fix plan (`INCIDENT_502_DIAGNOSIS.md`).
 2. **RISK-S01** — the missing `.gitignore` on `development` (secrets-commit hazard). This is a Phase 1 step 2 item; meanwhile, never `git add -A` on `development`.
-3. **RISK-D09** — decide or defer D6–D17 (`DECISION_LOG.md` §3).
+3. ~~RISK-D09~~: closed (D6–D17 decided or deferred, 2026-12-18).
 4. **RISK-D01** — timeline re-baseline (D16).
 
 **These three must be started in parallel:**

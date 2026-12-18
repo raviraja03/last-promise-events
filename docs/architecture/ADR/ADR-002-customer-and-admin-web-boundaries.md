@@ -2,6 +2,8 @@
 
 **Status:** **Accepted** in principle (founder, 2026-12-18, D4: `apps/admin-web`). Hostnames remain open under **D13**. · **Date:** 2026-12-18
 
+> **D13 (2026-12-18):** `admin.lastpromiseevents.com` is approved. No DNS record or TLS certificate is assumed to exist; both are verified before use.
+
 ## Context
 
 - **Admin lives in the customer site today.** The admin UI is part of the customer Next.js app: `src/app/admin/*` and `src/app/api/admin/*`, with `src/lib/admin-auth.ts` for auth. It shares the customer origin, cookie jar, CSP and deployment.

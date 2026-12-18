@@ -2,6 +2,8 @@
 
 **Status:** **Accepted** (founder, 2026-12-18, D4 — npm workspaces + Turborepo) · **Date:** 2026-12-18
 
+> **Founder confirmation (2026-12-18, P1-C1):** ADR-001 is authoritative over the Phase 1 prompt's package names. The existing `@lp/contracts`, `@lp/brand`, `@lp/utils`, `@lp/api-client`, `@lp/mobile-core` and `@lp/ui-native` are kept and **not renamed**. `packages/config` and `packages/db` are added. React Native Metro compatibility must be preserved.
+
 ## Context
 
 Repository evidence (`origin/launching-soon` @ `38a298f`):

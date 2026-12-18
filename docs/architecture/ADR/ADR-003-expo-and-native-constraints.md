@@ -2,6 +2,8 @@
 
 **Status:** Proposed. Marketplace handling is amended for D2 (accepted). Still open: **D6, D10, D13**. · **Date:** 2026-12-18
 
+> **D13 (2026-12-18):** `com.lastpromise.app` is approved **subject to** verifying its availability and confirming that the company controls the Apple Developer and Google Play accounts. It is not assumed available.
+
 ## Context
 
 `apps/mobile` (on `launching-soon`) is an Expo SDK 58 app:

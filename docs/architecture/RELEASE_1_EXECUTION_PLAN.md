@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-18 · Release 1, Phase 0 · **Revised:** 2026-12-18 with founder decisions D1–D5 and D14 (`DECISION_LOG.md`).
 
-**Status:** Phase 0 = **PASS WITH ACCEPTED RISKS** (founder, 2026-12-18). **Phase 1 is BLOCKED** until the founder explicitly approves it *and* D6–D17 are resolved or explicitly deferred (gate G1, §3B). Nothing in Phase 1 or later has started.
+**Status:** Phase 0 = **PASS WITH ACCEPTED RISKS** (founder, 2026-12-18). **G1 satisfied** (2026-12-18): D1–D17 are decided or deferred (`DECISION_LOG.md` §3). **Phase 1 is in progress, Milestone 1.1 only.** Each later milestone is approval-gated.
 
 **Inputs:**
 - `REPOSITORY_AUDIT.md`
@@ -255,7 +255,7 @@ The estimate is revised up by +1 ew for marketplace flag isolation and its regre
 | Gate | When | What must be true | Who approves |
 |---|---|---|---|
 | **G0 — Production change** | Any production action: the 502 fix, nginx/systemd changes, `.env` changes, deploys, migrations | A written change plan with exact commands, a verification step and a rollback plan (e.g. `INCIDENT_502_DIAGNOSIS.md` §5–6). A verified backup is required before any DB change. | Founder |
-| **G1 — Phase 1 entry** | Before any Phase 1 code change | Phase 0 accepted ✅ · D1–D5, D14 decided ✅ · **D6–D17 each decided or explicitly deferred** with a "needed-by" phase · founder's explicit "start Phase 1" · clean working tree on `launching-soon` | Founder |
+| **G1 — Phase 1 entry** | Before any Phase 1 code change | Phase 0 accepted ✅ · D1–D5, D14 decided ✅ · **D6–D17 each decided or explicitly deferred** with a "needed-by" phase · founder's explicit "start Phase 1" · clean working tree on `launching-soon` | Founder · ✅ **Satisfied 2026-12-18** (Milestone 1.1 authorised) |
 | G2 — Workspace restructure merge | Before merging each ADR-001 §2 step | Existing apps build. Marketplace tests are green with the flag on. Deploy path updated and rehearsed on staging. | Founder + reviewer |
 | G3 — First shared-DB migration | Before the first R1 migration on staging or production | Migration state verified · additive only · reviewed SQL · backup + restore test | Founder |
 | G4…G15 — Phase exits | End of each phase 1–12 | Exit gate (§3) and testing (§3A) met; phase report delivered | Founder |
@@ -347,7 +347,7 @@ flowchart TD
 
 ## 6. Founder decisions required
 
-**Founder instruction (2026-12-18):** "Do not start implementation while the remaining founder decisions D6–D17 are unresolved." So **G1 requires D6–D17 to be decided or explicitly deferred.** The full register with impacts is in `DECISION_LOG.md` §3.
+**Founder instruction (2026-12-18):** "Do not start implementation while the remaining founder decisions D6–D17 are unresolved." **Satisfied the same day:** every decision is decided or deferred (`DECISION_LOG.md` §3).
 
 | ID | Decision | Outcome / recommendation | Needed by | Status |
 |---|---|---|---|---|
@@ -356,18 +356,18 @@ flowchart TD
 | **D3** | Backend architecture (ADR-004) | **NestJS modular monolith**, incremental migration, no microservices | Phase 1 | ✅ Decided |
 | **D4** | Monorepo tooling (ADR-001/002) | **npm workspaces + Turborepo**; TRD app layout, migrated incrementally | Phase 1 | ✅ Decided |
 | **D5** | Hosting data layer | **VPS, PostgreSQL + Prisma, Redis + BullMQ, S3-compatible storage (R2 vs S3 evaluation), GitHub Actions, nginx, separate staging and production.** Verify the migration state; no destructive change without approval and a backup. | Phase 1 | ✅ Decided (details evaluated in Phase 1) |
-| D6 | Payment gateway, merchant account, checkout mode, capture mode | Razorpay hosted checkout, auto-capture | Onboarding before Phase 1; Phase 5 | ⏳ Open |
-| D7 | Providers: email, SMS (+ DLT), push path, maps, product analytics, error monitoring | Choose in Phase 1. Sentry for errors (TRD). | Phases 1–4 | ⏳ Open |
-| D8 | Customer authentication: login methods, guest checkout, social login | Phone + email OTP, optional password, guest checkout with verified contact, no social login in R1 | Phase 2 | ⏳ Open |
-| D9 | Role owners, default grants per template, approval thresholds (refunds, discounts), MFA policy | TOTP MFA for all non-Viewer staff. A draft matrix is produced in Phase 2. | Phase 2 | ⏳ Open |
-| D10 | Check-in devices, network contingency, offline policy | Admin-web scanner on staff phones. No offline mode in R1. | Phase 6 | ⏳ Open |
-| D11 | Ticket fee model, GST treatment, cancellation and refund policy, hold TTL, purchase limits | Finance and CA review. Hold TTL 10 min. | Phase 5 | ⏳ Open |
-| D12 | First 3–5 owned event formats; service catalogue (the PRD list vs the current 5 services); brand positioning | Business decision | Phase 4 | ⏳ Open |
-| D13 | Domains and identifiers: admin and API hostnames; `com.lastpromise.app` ownership; Apple and Google accounts | `admin.` and `api.` subdomains | Phase 1 | ⏳ Open |
+| D6 | Payment gateway: final integration | Razorpay hosted checkout, auto-capture. Onboarding may start now, with no integration. | Phase 5 entry | ⏸ Deferred |
+| D7 | Providers | Sentry foundation (with scrubbing); start DLT now; choose email before Phase 2 | Phase 1 / Phase 2 entry | ✅ Decided |
+| D8 | Customer authentication methods | — | Phase 2 entry | ⏸ Deferred |
+| D9 | Staff roles, permissions and limits | — | Phase 2 entry | ⏸ Deferred |
+| D10 | Check-in device strategy | — | Phase 6 entry | ⏸ Deferred |
+| D11 | Fees, GST and refund policy | CA review before any payment implementation | Phase 5 entry | ⏸ Deferred |
+| D12 | Initial event formats | — | Phase 4 entry | ⏸ Deferred |
+| D13 | Domains and identifiers | `admin.` and `api.` approved; `com.lastpromise.app` subject to availability and account-control checks. Nothing about DNS or TLS is assumed. | Phase 1 | ✅ Decided (conditional) |
 | **D14** | Production diagnostics and the 502 fix | **Read-only diagnosis authorised.** Fix needs approval (G0). | Immediately | ✅ Decided (read-only) |
-| D15 | Legal: privacy policy (DPDP), terms, refund policy, safety and code of conduct, data retention periods | Start legal review now | Phase 5 / launch | ⏳ Open |
-| D16 | Team size, launch-date re-baseline, pilot KPIs and budget | Re-baseline after Phase 1 using actual velocity | Phase 1 | ⏳ Open |
-| D17 | Document path: rename the long-named PRD, TRD and Milestones files in `docs/` to `docs/PRD.md`, `docs/TRD.md` and `docs/RELEASE_1_MILESTONES.md` | Yes, in Phase 1 (documentation-only, a `git mv` keeps the history) | Phase 1 | ⏳ Open |
+| D15 | Storage and legal | Technical default: S3 Mumbai for private and PII data; R2 for public media only after legal review. Legal policies deferred. Not a compliance confirmation. | Storage: Phase 1; legal: Phase 5 entry | ✅ Storage decided / ⏸ legal deferred |
+| D16 | Team and timeline | 2–3 engineers + part-time QA; re-baseline after Phase 1; no fixed launch date | Phase 1 | ✅ Decided |
+| D17 | Document naming | Renamed with `git mv` (`38700e2`) | Phase 1 | ✅ Done |
 
 ### 6.1 Document conflicts: resolved
 
@@ -381,7 +381,7 @@ All eight conflicts are resolved (founder instruction 1, 2026-12-18). The full r
 | C4 | Permission action names differ (PRD superset vs TRD) | **Resolved:** the registry uses the PRD superset (`cancel`, `postpone`, `refund`, `adjust`, `check_in`, `undo_check_in`). Every TRD action maps to one of them. |
 | C5 | PRD "no native admin app" vs TRD camera permission | **Resolved:** admin-web scanner; the customer app requests no camera permission. Device choice still open at D10. |
 | C6 | The Milestones document expects `docs/PRD.md` etc. | **Resolved by D17:** renamed with `git mv` to `docs/PRD.md`, `docs/TRD.md` and `docs/RELEASE_1_MILESTONES.md`; all references updated; content unchanged. |
-| C7 | "R1"/"R2" in `docs/launch/*` mean the 2026-12 website gates | **Resolved:** in this documentation set, "R1" always means PRD Release 1. `docs/launch/*` and `docs/mobile/*` get a "historical" banner in Phase 1 (on `launching-soon`; they are not on this branch). |
+| C7 | "R1"/"R2" in `docs/launch/*` mean the 2026-12 website gates | **Resolved:** in this documentation set, "R1" always means PRD Release 1. `docs/launch/*` and `docs/mobile/*` get a "historical" banner in Phase 1 (Milestone 1.11). |
 | C8 | PRD §6 "email/push/SMS as selected" vs NOT-03 SMS/OTP in R1 | **Resolved:** SMS is in R1 for OTP and critical transactional messages only, **conditional on DLT registration** (D7). If DLT is late, OTP falls back to email and the PRD gap is reported. |
 
 ## 7. External accounts and access required

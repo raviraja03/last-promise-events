@@ -2,6 +2,8 @@
 
 **Status:** **Accepted** (founder, 2026-12-18, D3 — NestJS + TypeScript modular monolith, incremental migration, no big-bang rewrite, no microservices in R1) · **Date:** 2026-12-18
 
+> **Founder confirmation (2026-12-18, P1-C2):** ADR-004's module boundaries are authoritative over the Phase 1 prompt's list. RBAC is **one** module (roles and permissions inside it). Media is one module (no separate "uploads"). Check-in lives in `tickets`. CMS, support, reviews, operations, reports and settings are added in their implementation phases.
+
 ## Context: the conflict
 
 | Source | Says |
@@ -47,7 +49,7 @@
    - `auth`, `users`, `rbac`, `customers`, `catalogue`, `events`, `tickets`, `bookings`
    - `payments`, `refunds`, `coupons`, `enquiries`, `crm`, `operations`
    - `vendors` (internal R1 records only), `cms`, `notifications`, `support`, `reviews`
-   - `reports`, `audit`, `settings`, `health`
+   - `reports`, `audit`, `media`, `settings`, `health`
 
    Each module owns its controllers, DTO validation, services, persistence access and tests.
 2. **Module rules:**

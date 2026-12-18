@@ -2,6 +2,11 @@
 
 **Status:** **Accepted** (founder, 2026-12-18, D5). D14 is limited to read-only diagnosis. Still open: the Postgres hosting model and the R2 vs S3 choice (evaluated in Phase 1). · **Date:** 2026-12-18
 
+> **D7 / D13 / D15 (2026-12-18):**
+> - Storage default: **AWS S3 Mumbai** for private and PII data; **Cloudflare R2 for public media only after legal review**. This is a technical default, **not a compliance confirmation** (see `../DATA_FLOWS_AND_STORAGE.md`).
+> - Hostnames `admin.` and `api.` are approved; DNS and TLS are verified, never assumed.
+> - Sentry is approved, with mandatory sensitive-data scrubbing (`../DATA_FLOWS_AND_STORAGE.md` §4).
+
 ## Context
 
 Evidence (repository docs and the 2026-12-16 incident record; not re-verified from the server, because there is no access):

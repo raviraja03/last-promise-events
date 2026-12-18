@@ -8,11 +8,13 @@ import { useEvents } from '@/features/events/api';
 import { formatDate, formatMoney, statusLabel, statusTone } from '@/shared/format';
 import { QueryView } from '@/shared/ui/QueryView';
 import { SignInPrompt } from '@/shared/ui/SignInPrompt';
+import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 
 export default function EventsScreen() {
   const signedIn = useIsSignedIn();
   const events = useEvents(signedIn);
   const bookings = useBookings(signedIn);
+  useRefreshOnFocus(events, bookings);
   if (!signedIn) return <SignInPrompt description="Create an account to plan events, contact vendors and keep every quotation and booking in one place." title="Your events live here" />;
 
   return (
@@ -32,7 +34,7 @@ export default function EventsScreen() {
 
       {bookings.data?.length ? (
         <>
-          <SectionHeader eyebrow="Confirmed and past" title="Bookings" />
+          <SectionHeader eyebrow="With vendors" title="Bookings" />
           {bookings.data.map((b) => (
             <Card key={b.id} onPress={() => router.push({ pathname: '/booking/[id]', params: { id: b.id } })}>
               <Badge label={statusLabel(b.status)} tone={statusTone(b.status)} />

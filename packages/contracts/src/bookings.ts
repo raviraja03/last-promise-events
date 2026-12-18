@@ -23,6 +23,7 @@ export type BookingView = {
   consumer: { firstName: string };
   event: { id: string; title: string; city: string };
   quotationId: string;
+  conversationId: string | null;
   history: { toStatus: BookingStatus; fromStatus: BookingStatus | null; side: string; reason: string | null; createdAt: string }[];
   review: { rating: number; status: string } | null;
   canReview: boolean;

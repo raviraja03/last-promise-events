@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { colors, radii, spacing } from '@lp/brand';
 import { budgetRangeLabels, budgetRanges, type EventInput, type EventView } from '@lp/contracts';
-import { AppText, Button, ChipGroup, Notice, TextField } from '@lp/ui-native';
+import { AppText, Button, ChipGroup, DateField, Notice, TextField } from '@lp/ui-native';
 
 import { applyApiError } from '@/shared/forms';
 
@@ -18,7 +18,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const schema = z.object({
   title: z.string().trim().min(2, 'Give your event a name.').max(160),
   eventType: z.string().trim().min(2, 'Choose or enter the type of event.').max(120),
-  eventDate: z.union([z.literal(''), z.iso.date('Use the format YYYY-MM-DD, for example 2027-02-14.').refine((d) => d >= today(), 'Choose today or a future date.')]),
+  eventDate: z.union([z.literal(''), z.iso.date().refine((d) => d >= today(), 'Choose today or a future date.')]),
   dateFlexible: z.boolean(),
   city: z.string().trim().min(2, 'Enter the city.').max(120),
   location: z.string().trim().max(180),
@@ -38,6 +38,7 @@ export function toEventInput(v: z.output<typeof schema>): EventInput {
 
 export function EventForm({ initial, submitLabel, onSubmit }: { initial?: EventView; submitLabel: string; onSubmit: (input: EventInput) => Promise<unknown> }) {
   const [formError, setFormError] = useState<string | null>(null);
+  const [otherChosen, setOtherChosen] = useState(Boolean(initial && !(EVENT_TYPES as readonly string[]).includes(initial.eventType)));
   const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Form, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -58,15 +59,18 @@ export function EventForm({ initial, submitLabel, onSubmit }: { initial?: EventV
     <View style={styles.form}>
       {formError ? <Notice message={formError} tone="error" /> : null}
       <Controller control={control} name="title" render={({ field }) => <TextField error={errors.title?.message} label="Event name" onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Our wedding" value={field.value} />} />
-      <Controller control={control} name="eventType" render={({ field }) => (
-        <View style={styles.gap}>
-          <ChipGroup label="Type of event" onChange={(v) => field.onChange(v ?? '')} options={EVENT_TYPES.map((t) => ({ value: t, label: t }))} value={(EVENT_TYPES as readonly string[]).includes(field.value) ? field.value : field.value ? 'Other' : undefined} />
-          {field.value && !(EVENT_TYPES as readonly string[]).includes(field.value) || field.value === 'Other'
-            ? <TextField error={errors.eventType?.message} label="Describe the event" onChangeText={field.onChange} value={field.value === 'Other' ? '' : field.value} />
-            : errors.eventType ? <AppText accessibilityRole="alert" style={styles.error} variant="bodySmall">{errors.eventType.message}</AppText> : null}
-        </View>
-      )} />
-      <Controller control={control} name="eventDate" render={({ field }) => <TextField error={errors.eventDate?.message} hint="Optional. YYYY-MM-DD" inputMode="numeric" label="Date" maxLength={10} onBlur={field.onBlur} onChangeText={field.onChange} placeholder="2027-02-14" value={field.value} />} />
+      <Controller control={control} name="eventType" render={({ field }) => {
+        const preset = (EVENT_TYPES as readonly string[]).includes(field.value) && field.value !== 'Other';
+        const chip = preset ? field.value : otherChosen || field.value ? 'Other' : undefined;
+        return (
+          <View style={styles.gap}>
+            <ChipGroup label="Type of event" onChange={(v) => { setOtherChosen(v === 'Other'); field.onChange(v && v !== 'Other' ? v : ''); }} options={EVENT_TYPES.map((t) => ({ value: t, label: t }))} value={chip} />
+            {chip === 'Other' ? <TextField error={errors.eventType?.message} label="What kind of event?" onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Mehendi, sangeet, product launch…" value={field.value} /> : null}
+            {chip !== 'Other' && errors.eventType ? <Notice message={errors.eventType.message ?? ''} tone="error" /> : null}
+          </View>
+        );
+      }} />
+      <Controller control={control} name="eventDate" render={({ field }) => <DateField error={errors.eventDate?.message} hint="Optional. Leave empty if you haven't fixed a date yet." label="Date" onChange={field.onChange} placeholder="Choose the date" value={field.value} />} />
       <Controller control={control} name="dateFlexible" render={({ field }) => (
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: field.value }} onPress={() => field.onChange(!field.value)} style={styles.toggle}>
           <View style={[styles.box, field.value && styles.boxOn]}>{field.value ? <AppText tone="onAccent" variant="label">✓</AppText> : null}</View>
@@ -89,5 +93,4 @@ const styles = StyleSheet.create({
   toggle: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 44 },
   box: { alignItems: 'center', borderColor: colors.accent, borderRadius: radii.sm, borderWidth: 1, height: 26, justifyContent: 'center', width: 26 },
   boxOn: { backgroundColor: colors.accent },
-  error: { color: '#F2A7A7' },
 });

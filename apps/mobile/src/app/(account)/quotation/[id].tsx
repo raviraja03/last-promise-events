@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { AppText, Badge, Button, Card, Notice, Screen, SectionHeader, TextField, TextLink } from '@lp/ui-native';
 
@@ -9,12 +9,14 @@ import { errorMessage } from '@/shared/api/apiClient';
 import { formatDate, formatMoney, statusLabel, statusTone } from '@/shared/format';
 import { Detail } from '@/shared/ui/Detail';
 import { QueryView } from '@/shared/ui/QueryView';
+import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 
 export default function QuotationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const quotation = useQuotation(id);
   const { accept, decline } = useRespondToQuotation(id);
   const [declining, setDeclining] = useState(false);
+  useRefreshOnFocus(quotation);
   const [reason, setReason] = useState('');
 
   function confirmAccept(total: string, vendor: string) {
@@ -29,10 +31,10 @@ export default function QuotationScreen() {
       <QueryView query={quotation}>
         {(q) => (
           <>
-            <Stack.Screen options={{ title: q.reference }} />
             <Badge label={statusLabel(q.status)} tone={statusTone(q.status)} />
             <AppText accessibilityRole="header" variant="title">{q.business.displayName}</AppText>
-            <AppText tone="muted" variant="bodySmall">{q.event.title} · {formatDate(q.event.eventDate)} · version {q.version}</AppText>
+            <AppText tone="muted" variant="bodySmall">For {q.event.title} · {formatDate(q.event.eventDate)}</AppText>
+            <AppText tone="muted" variant="caption">Version {q.version} · Ref. {q.reference}</AppText>
 
             <SectionHeader title="Items" />
             <Card>
@@ -47,6 +49,8 @@ export default function QuotationScreen() {
             {q.validUntil ? <AppText tone="muted" variant="bodySmall">Valid until {formatDate(q.validUntil)}</AppText> : null}
             {q.terms ? <Card><AppText tone="accent" variant="eyebrow">TERMS</AppText><AppText variant="bodySmall">{q.terms}</AppText></Card> : null}
 
+            {q.status === 'EXPIRED' ? <Notice message="This quotation has expired. Message the vendor to ask for an updated one." /> : null}
+            {q.status === 'SUPERSEDED' ? <Notice message="The vendor sent a newer version of this quotation." /> : null}
             {q.bookingId ? <Button label="View booking" onPress={() => router.push({ pathname: '/booking/[id]', params: { id: q.bookingId! } })} /> : null}
             {q.status === 'SENT' ? (
               declining ? (
@@ -57,7 +61,7 @@ export default function QuotationScreen() {
                 </Card>
               ) : (
                 <>
-                  <Notice message="No payment is taken in the app. Accepting asks the vendor to confirm the booking." />
+                  <Notice message="Accepting sends a booking request to the vendor, who then confirms your date. No payment is taken in the app; you arrange it directly with the vendor." />
                   <Button disabled={accept.isPending} label={accept.isPending ? 'Accepting…' : 'Accept quotation'} onPress={() => confirmAccept(formatMoney(q.total), q.business.displayName)} />
                   <TextLink accessibilityRole="button" label="Decline" onPress={() => setDeclining(true)} />
                 </>

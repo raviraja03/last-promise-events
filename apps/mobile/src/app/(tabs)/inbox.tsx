@@ -9,10 +9,12 @@ import { useConversations } from '@/features/inbox/api';
 import { formatTimestamp } from '@/shared/format';
 import { QueryView } from '@/shared/ui/QueryView';
 import { SignInPrompt } from '@/shared/ui/SignInPrompt';
+import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 
 export default function InboxScreen() {
   const signedIn = useIsSignedIn();
   const conversations = useConversations(signedIn);
+  useRefreshOnFocus(conversations);
   if (!signedIn) return <SignInPrompt description="Sign in to message vendors about your enquiries and receive their quotations." title="Your conversations" />;
 
   return (
@@ -20,7 +22,7 @@ export default function InboxScreen() {
       <SectionHeader eyebrow="Messages" title="Inbox" />
       <QueryView query={conversations}>
         {(items) => items.length ? items.map((c) => (
-          <Card accessibilityLabel={`${c.business.displayName}${c.unreadCount ? `, ${c.unreadCount} unread` : ''}`} key={c.id} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: c.id, title: c.business.displayName } })}>
+          <Card accessibilityLabel={`${c.business.displayName}${c.unreadCount ? `, ${c.unreadCount} unread` : ''}`} key={c.id} onPress={() => router.push({ pathname: '/chat/[id]', params: { id: c.id, title: c.business.displayName, enquiryId: c.enquiryId } })}>
             <View style={styles.row}>
               <AppText style={styles.name} variant="heading">{c.business.displayName}</AppText>
               <AppText tone="muted" variant="caption">{formatTimestamp(c.lastMessageAt)}</AppText>

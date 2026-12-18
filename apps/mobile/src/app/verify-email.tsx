@@ -32,12 +32,16 @@ export default function VerifyEmailScreen() {
       await api.post('/auth/email/verify', { email, code });
       if (signedIn) {
         await queryClient.invalidateQueries({ queryKey: meKey });
-        router.back();
+        if (router.canGoBack()) router.back();
+        else router.replace('/home');
         return;
       }
       const credentials = pendingSignIn.take(email);
-      if (credentials) await signIn(credentials.email, credentials.password);
-      else router.replace('/login');
+      if (!credentials) { router.replace('/login'); return; }
+      await signIn(credentials.email, credentials.password);
+      // Back to where the user started (for example the vendor they wanted to contact).
+      if (router.canGoBack()) router.back();
+      else router.replace('/home');
     } catch (error) {
       setNotice({ message: errorMessage(error), tone: 'error' });
     }

@@ -10,6 +10,7 @@ import { errorMessage } from '@/shared/api/apiClient';
 import { formatDate, formatMoney, statusLabel, statusTone } from '@/shared/format';
 import { Detail } from '@/shared/ui/Detail';
 import { QueryView } from '@/shared/ui/QueryView';
+import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,6 +18,7 @@ export default function EventScreen() {
   const enquiries = useEventEnquiries(id);
   const save = useSaveEvent(id);
   const remove = useDeleteEvent(id);
+  useRefreshOnFocus(event, enquiries);
 
   function confirmCancel() {
     Alert.alert('Cancel this event?', 'Vendors you contacted will still see your past messages.', [
@@ -49,16 +51,16 @@ export default function EventScreen() {
             </Card>
             {e.status !== 'CANCELLED' ? (
               <View style={styles.actions}>
-                <Link asChild href="/explore"><Button accessibilityRole="link" label="Find vendors for this event" /></Link>
+                <Link asChild href="/explore"><Button accessibilityRole="link" label={e.counts.enquiries ? 'Find more vendors' : 'Find vendors for this event'} /></Link>
                 <Link asChild href={{ pathname: '/event/edit/[id]', params: { id: e.id } }}><Button accessibilityRole="link" label="Edit details" variant="secondary" /></Link>
               </View>
             ) : null}
 
-            <SectionHeader eyebrow="Vendors contacted" title="Enquiries" />
+            <SectionHeader eyebrow="Vendors contacted" title="Enquiries and bookings" />
             <QueryView query={enquiries}>
               {(items) => items.length ? items.map((q) => (
                 <Card key={q.id} onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: q.id } })}>
-                  <Badge label={statusLabel(q.status)} tone={statusTone(q.status)} />
+                  <Badge label={statusLabel(q.booking?.status ?? q.status)} tone={statusTone(q.booking?.status ?? q.status)} />
                   <AppText variant="heading">{q.business.displayName}</AppText>
                   <AppText tone="muted" variant="bodySmall">{q.reference}{q.quotations[0] ? ` · Quote ${formatMoney(q.quotations[0].total)}` : ''}</AppText>
                 </Card>

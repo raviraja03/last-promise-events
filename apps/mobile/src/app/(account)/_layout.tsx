@@ -14,6 +14,9 @@ export default function AccountLayout() {
       <Stack.Screen name="account/password" options={{ title: 'Change password' }} />
       <Stack.Screen name="account/delete" options={{ title: 'Delete account' }} />
       <Stack.Screen name="review/[bookingId]" options={{ title: 'Write a review' }} />
+      <Stack.Screen name="enquiry/[id]" options={{ title: 'Enquiry' }} />
+      <Stack.Screen name="quotation/[id]" options={{ title: 'Quotation' }} />
+      <Stack.Screen name="booking/[id]" options={{ title: 'Booking' }} />
     </Stack>
   );
 }

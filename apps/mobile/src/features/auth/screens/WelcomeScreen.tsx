@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 
 import { layout, spacing } from '@lp/brand';
-import { AppText, Button, Logo, Screen } from '@lp/ui-native';
+import { AppText, Button, Logo, Screen, TextLink } from '@lp/ui-native';
 
 export function WelcomeScreen() {
   return (
@@ -15,6 +15,7 @@ export function WelcomeScreen() {
         <View style={styles.actions}>
           <Link asChild href="/login"><Button accessibilityRole="link" label="Log in" /></Link>
           <Link asChild href="/register"><Button accessibilityRole="link" label="Create an account" variant="secondary" /></Link>
+          <TextLink label="Continue browsing" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
         </View>
       </View>
     </Screen>

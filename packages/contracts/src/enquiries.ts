@@ -30,6 +30,8 @@ export type EnquiryView = {
   event: Pick<EventView, 'id' | 'title' | 'eventType' | 'eventDate' | 'dateFlexible' | 'city' | 'location' | 'expectedGuests' | 'budgetRange'>;
   service: { id: string; title: string } | null;
   quotations: { id: string; reference: string; version: number; status: string; total: { amountMinor: number; currency: string } }[];
+  /** The booking made from an accepted quotation, if any. */
+  booking: { id: string; status: string } | null;
 };
 
 export const sendMessageSchema = z.strictObject({ body: z.string().trim().min(1, 'Write a message.').max(4000) });

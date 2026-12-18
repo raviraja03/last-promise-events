@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import type React from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { accessibility, borders, colors, radii, spacing } from '@lp/brand';
 
@@ -7,8 +8,10 @@ import { AppText } from './AppText';
 export type ChipOption<T extends string> = { value: T; label: string };
 
 /** Single-choice chips (radio semantics). Pass `allowClear` to let the selection be removed. */
-export function ChipGroup<T extends string>({ label, options, value, onChange, allowClear }: {
+export function ChipGroup<T extends string>({ label, options, value, onChange, allowClear, scroll }: {
   label?: string;
+  /** One horizontally scrolling row instead of wrapping lines. */
+  scroll?: boolean;
   options: readonly ChipOption<T>[];
   value: T | undefined | null;
   onChange: (value: T | undefined) => void;
@@ -17,7 +20,7 @@ export function ChipGroup<T extends string>({ label, options, value, onChange, a
   return (
     <View accessibilityLabel={label} accessibilityRole="radiogroup" style={styles.container}>
       {label ? <AppText tone="muted" variant="eyebrow">{label.toUpperCase()}</AppText> : null}
-      <View style={styles.row}>
+      <Row scroll={scroll}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -32,9 +35,14 @@ export function ChipGroup<T extends string>({ label, options, value, onChange, a
             </Pressable>
           );
         })}
-      </View>
+      </Row>
     </View>
   );
+}
+
+function Row({ scroll, children }: { scroll?: boolean; children: React.ReactNode }) {
+  if (!scroll) return <View style={styles.row}>{children}</View>;
+  return <ScrollView contentContainerStyle={styles.scrollRow} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>{children}</ScrollView>;
 }
 
 const styles = StyleSheet.create({
@@ -46,6 +54,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+  },
+  scrollRow: {
+    gap: spacing.sm,
+    paddingRight: spacing.lg,
   },
   chip: {
     borderColor: 'rgba(214, 173, 96, 0.45)',

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { router, type Href } from 'expo-router';
 
 import type { NotificationView } from '@lp/contracts';
@@ -22,6 +22,9 @@ export default function NotificationsScreen() {
   const notifications = useNotifications();
   const markAll = useMarkAllNotificationsRead();
   const unread = notifications.data?.unread ?? 0;
+  // Remember what was unread when the screen opened, so "New" stays visible after marking read.
+  const [freshIds, setFreshIds] = useState<Set<string> | null>(null);
+  if (freshIds === null && notifications.data) setFreshIds(new Set(notifications.data.items.filter((n) => !n.readAt).map((n) => n.id)));
   // Opening the list marks everything as read; unread items keep their badge until the next visit.
   useEffect(() => { if (unread > 0) markAll.mutate(); }, [unread > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -32,7 +35,7 @@ export default function NotificationsScreen() {
           const href = target(n);
           return (
             <Card key={n.id} onPress={href ? () => router.push(href) : undefined}>
-              {!n.readAt ? <Badge label="New" /> : null}
+              {freshIds?.has(n.id) ? <Badge label="New" /> : null}
               <AppText variant="heading">{n.title}</AppText>
               {n.body ? <AppText tone="muted" variant="bodySmall">{n.body}</AppText> : null}
               <AppText tone="muted" variant="caption">{formatTimestamp(n.createdAt)}</AppText>

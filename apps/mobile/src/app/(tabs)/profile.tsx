@@ -10,12 +10,14 @@ import { useNotifications } from '@/features/notifications/api';
 import { QueryView } from '@/shared/ui/QueryView';
 import { MenuRow } from '@/shared/ui/MenuRow';
 import { SignInPrompt } from '@/shared/ui/SignInPrompt';
+import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 
 export default function ProfileScreen() {
   const signedIn = useIsSignedIn();
   const me = useMe();
   const notifications = useNotifications(signedIn);
   const { signOut } = useSessionActions();
+  useRefreshOnFocus(notifications);
   if (!signedIn) return <SignInPrompt description="Save vendors, track enquiries and manage your account." title="Your profile" />;
 
   const confirmSignOut = () => Alert.alert('Sign out?', 'You can sign back in at any time.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => void signOut() }]);

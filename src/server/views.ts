@@ -89,7 +89,7 @@ export const enquiryInclude = {
   event: true,
   vendorService: { select: { id: true, title: true } },
   conversation: { select: { id: true } },
-  quotations: { where: { status: { not: "DRAFT" } }, orderBy: { version: "desc" }, select: { id: true, reference: true, version: true, status: true, totalMinor: true, currency: true } },
+  quotations: { where: { status: { not: "DRAFT" } }, orderBy: { version: "desc" }, select: { id: true, reference: true, version: true, status: true, totalMinor: true, currency: true, booking: { select: { id: true, status: true } } } },
 } satisfies Prisma.EnquiryInclude;
 
 /** `forBusiness`: the vendor sees the consumer's contact details (shared by sending the enquiry) and draft quotations. */
@@ -118,6 +118,7 @@ export function enquiryView(e: Prisma.EnquiryGetPayload<{ include: typeof enquir
     },
     service: e.vendorService,
     quotations: e.quotations.map((q) => ({ id: q.id, reference: q.reference, version: q.version, status: q.status, total: money(q.totalMinor, q.currency) })),
+    booking: e.quotations.find((q) => q.booking)?.booking ?? null,
   };
 }
 
@@ -161,6 +162,7 @@ export const bookingInclude = {
   event: { select: { id: true, title: true, city: true } },
   history: { orderBy: { createdAt: "asc" } },
   review: { select: { rating: true, status: true } },
+  quotation: { select: { enquiry: { select: { conversation: { select: { id: true } } } } } },
 } satisfies Prisma.BookingInclude;
 
 export function bookingView(b: Prisma.BookingGetPayload<{ include: typeof bookingInclude }>, forConsumer: boolean): BookingView {
@@ -176,6 +178,7 @@ export function bookingView(b: Prisma.BookingGetPayload<{ include: typeof bookin
     consumer: { firstName: firstName(b.consumer.profile?.fullName) },
     event: b.event,
     quotationId: b.quotationId,
+    conversationId: b.quotation.enquiry.conversation?.id ?? null,
     history: b.history.map((h) => ({ toStatus: h.toStatus as BookingView["status"], fromStatus: h.fromStatus as BookingView["status"] | null, side: h.changedBySide, reason: h.reason, createdAt: h.createdAt.toISOString() })),
     review: b.review,
     canReview: forConsumer && b.status === "COMPLETED" && !b.review,

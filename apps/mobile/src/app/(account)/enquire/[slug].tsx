@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,8 +31,11 @@ export default function EnquireScreen() {
   const [idempotencyKey] = useState(newIdempotencyKey);
   const send = useSendEnquiry(idempotencyKey);
   const [formError, setFormError] = useState<string | null>(null);
-  const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { eventId: '', message: '' } });
+  const { control, handleSubmit, setError, setValue, formState: { errors, isSubmitting } } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { eventId: '', message: '' } });
   const openEvents = (events.data ?? []).filter((e) => e.status === 'PLANNING' || e.status === 'BOOKED');
+  // Pre-select the newest event (for example one just created from this screen).
+  const newestId = openEvents[0]?.id;
+  useEffect(() => { if (newestId) setValue('eventId', newestId); }, [newestId, setValue]);
 
   const submit = handleSubmit(async (values) => {
     if (!vendor.data) return;

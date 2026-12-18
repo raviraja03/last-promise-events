@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { accessibility, colors, palette, radii, spacing, typography } from '@lp/brand';
-import { AppText, ErrorState, LoadingState } from '@lp/ui-native';
+import { AppText, ErrorState, LoadingState, TextLink } from '@lp/ui-native';
 
 import { useMarkRead, useMessages, useSendMessage } from '@/features/inbox/api';
 import { errorMessage } from '@/shared/api/apiClient';
 import { formatTimestamp } from '@/shared/format';
 
 export default function ChatScreen() {
-  const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
+  const { id, title, enquiryId } = useLocalSearchParams<{ id: string; title?: string; enquiryId?: string }>();
   const messages = useMessages(id);
   const send = useSendMessage(id);
   const markRead = useMarkRead(id);
@@ -32,7 +32,10 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView edges={['bottom']} style={styles.safe}>
-      <Stack.Screen options={{ title: title ?? 'Conversation' }} />
+      <Stack.Screen options={{
+        title: title ?? 'Conversation',
+        headerRight: enquiryId ? () => <TextLink label="Details" onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: enquiryId } })} /> : undefined,
+      }} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0} style={styles.flex}>
         {messages.isPending ? <LoadingState label="Loading messages" /> : messages.isError ? <ErrorState message={errorMessage(messages.error)} onAction={() => void messages.refetch()} /> : (
           <FlatList

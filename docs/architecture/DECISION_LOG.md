@@ -32,7 +32,7 @@
 | C3 | ADM-18 lists WhatsApp templates in R1; NOT-04 is R2 | **WhatsApp out of R1.** ADM-18 in R1 = email, push and SMS templates. | Founder instruction 2 |
 | C4 | Permission action names differ between the PRD and the TRD | The registry uses the PRD superset (`cancel`, `postpone`, `refund`, `adjust`, `check_in`, `undo_check_in`); every TRD action maps onto it | Architecture (superset is lossless) |
 | C5 | PRD "no native admin app" vs TRD camera permission | Admin-web browser scanner; no camera permission in the customer app | ADR-003; devices in D10 |
-| C6 | The Milestones document expects `docs/PRD.md` etc. | The actual `docs/Last_Promise_Events_*.md` paths are referenced everywhere. A rename only if D17 approves. | D17 |
+| C6 | The Milestones document expects `docs/PRD.md` etc. | **Renamed** with `git mv` (D17, 2026-12-18); all references updated; content unchanged. | D17 |
 | C7 | "R1/R2" in `docs/launch/*` means the website launch gates | In this documentation set "R1" always means PRD Release 1. A historical banner is added in Phase 1. | ADR-011 §6 |
 | C8 | PRD "SMS as selected" vs NOT-03 SMS/OTP in R1 | SMS in R1 for OTP and critical transactional messages, **conditional on DLT**. If DLT is late, OTP falls back to email and the gap is reported. | D7 |
 

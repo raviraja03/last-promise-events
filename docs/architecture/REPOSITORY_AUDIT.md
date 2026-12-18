@@ -7,13 +7,13 @@
 - Exported branches with `git archive` into a scratch directory outside the repository and ran the quality gates there.
 - **No application code was modified. No migrations were run. Nothing was pushed or deployed. No external endpoints were called.** The `.env` was inspected for **key names only**.
 
-**Product baseline documents.** They are untracked. At the start of the audit they were at the repository root. During the audit they were moved (by the user) into `docs/` under the same filenames, which still differ from the names the milestone prompt expects:
+**Product baseline documents.** At the start of the audit they were untracked at the repository root. The user then moved them into `docs/` under their original long filenames. On 2026-12-18 they were committed on `launching-soon` and renamed with `git mv` (founder decision D17). Their content is unchanged.
 
-| Expected path | Actual file |
+| Path required by the milestone prompt | Status |
 |---|---|
-| `docs/PRD.md` | `docs/Last_Promise_Events_PRD_v2.md` (PRD v2.0, 2026-12-17) |
-| `docs/TRD.md` | `docs/Last_Promise_Events_TRD_v1.md` (TRD v1.0, 2026-12-17) |
-| `docs/RELEASE_1_MILESTONES.md` | `docs/Last_Promise_Events_Release_1_Milestones_Claude_Prompt.md` (v1.0, 2026-12-17) |
+| `docs/PRD.md` | ✅ renamed from `docs/Last_Promise_Events_PRD_v2.md` (PRD v2.0, 2026-12-17) |
+| `docs/TRD.md` | ✅ renamed from `docs/Last_Promise_Events_TRD_v1.md` (TRD v1.0, 2026-12-17) |
+| `docs/RELEASE_1_MILESTONES.md` | ✅ renamed from `docs/Last_Promise_Events_Release_1_Milestones_Claude_Prompt.md` (v1.0, 2026-12-17) |
 
 ## 1. Executive summary
 

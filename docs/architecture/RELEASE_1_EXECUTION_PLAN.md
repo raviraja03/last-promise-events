@@ -9,7 +9,7 @@
 - `RELEASE_1_GAP_ANALYSIS.md`
 - `RISK_REGISTER.md`
 - `ADR/`
-- PRD v2.0, TRD v1.0 and the R1 Milestones (`docs/Last_Promise_Events_*.md`)
+- PRD v2.0, TRD v1.0 and the R1 Milestones: `docs/PRD.md`, `docs/TRD.md`, `docs/RELEASE_1_MILESTONES.md` (renamed by D17, 2026-12-18)
 
 ## 1. Recommendation summary
 
@@ -380,7 +380,7 @@ All eight conflicts are resolved (founder instruction 1, 2026-12-18). The full r
 | C3 | ADM-18 lists WhatsApp templates in R1; NOT-04 WhatsApp is R2 | **Resolved by founder instruction 2:** WhatsApp is **out of R1**. ADM-18 in R1 = email, push and SMS templates only. |
 | C4 | Permission action names differ (PRD superset vs TRD) | **Resolved:** the registry uses the PRD superset (`cancel`, `postpone`, `refund`, `adjust`, `check_in`, `undo_check_in`). Every TRD action maps to one of them. |
 | C5 | PRD "no native admin app" vs TRD camera permission | **Resolved:** admin-web scanner; the customer app requests no camera permission. Device choice still open at D10. |
-| C6 | The Milestones document expects `docs/PRD.md` etc. | **Resolved for now:** all documents reference the actual `docs/Last_Promise_Events_*.md` paths. A rename happens only if D17 approves it. |
+| C6 | The Milestones document expects `docs/PRD.md` etc. | **Resolved by D17:** renamed with `git mv` to `docs/PRD.md`, `docs/TRD.md` and `docs/RELEASE_1_MILESTONES.md`; all references updated; content unchanged. |
 | C7 | "R1"/"R2" in `docs/launch/*` mean the 2026-12 website gates | **Resolved:** in this documentation set, "R1" always means PRD Release 1. `docs/launch/*` and `docs/mobile/*` get a "historical" banner in Phase 1 (on `launching-soon`; they are not on this branch). |
 | C8 | PRD §6 "email/push/SMS as selected" vs NOT-03 SMS/OTP in R1 | **Resolved:** SMS is in R1 for OTP and critical transactional messages only, **conditional on DLT registration** (D7). If DLT is late, OTP falls back to email and the PRD gap is reported. |
 

@@ -5,11 +5,11 @@
 **Baseline audited:** `origin/launching-soon` @ `38a298f` (newest code; a superset of `main` @ `eb422d5`). See `REPOSITORY_AUDIT.md` §2 for why this branch is the baseline.
 
 **Product baseline:**
-- `Last_Promise_Events_PRD_v2.md` (PRD v2.0)
-- `Last_Promise_Events_TRD_v1.md` (TRD v1.0)
-- `Last_Promise_Events_Release_1_Milestones_Claude_Prompt.md`
+- `docs/PRD.md` (PRD v2.0; originally `Last_Promise_Events_PRD_v2.md`)
+- `docs/TRD.md` (TRD v1.0; originally `Last_Promise_Events_TRD_v1.md`)
+- `docs/RELEASE_1_MILESTONES.md` (originally `Last_Promise_Events_Release_1_Milestones_Claude_Prompt.md`)
 
-All three are now in `docs/` under these filenames, not as `docs/PRD.md` etc. as the milestone document expects.
+They were renamed to these paths with `git mv` under founder decision D17 (2026-12-18). Their content is unchanged.
 
 ## 1. Legend
 

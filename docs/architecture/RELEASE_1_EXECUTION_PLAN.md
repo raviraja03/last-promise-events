@@ -67,6 +67,13 @@
 
 ### Phase 1 — Engineering foundation · **4–6 ew** (revised from 3–5)
 
+**Progress (2026-12-18):**
+
+| Milestone | Status |
+|---|---|
+| 1.1 Repository and monorepo foundation | **Done locally, awaiting founder review.** Branch switched; docs committed; D17 renames; npm workspaces (4 platform-neutral packages) + Turborepo 2.11.17; generated files untracked. See `MONOREPO_MIGRATION_MAP.md` and `docs/WORKSPACES.md`. Nothing is pushed. |
+| 1.2–1.11 | Not started; each needs approval |
+
 The estimate is revised up by +1 ew for marketplace flag isolation and its regression tests, the incremental workspace steps, the R2 vs S3 evaluation and the production migration-state verification.
 
 **Immediate R1 defects.** Each needs its own approval (gate G0, §3B):

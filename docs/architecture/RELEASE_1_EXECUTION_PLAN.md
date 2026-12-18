@@ -1,8 +1,10 @@
 # Release 1 — Execution Plan
 
-**Prepared:** 2026-12-18 · Release 1, Phase 0 · **Revised:** 2026-12-18 with founder decisions D1–D5 and D14 (`DECISION_LOG.md`).
+**Prepared:** 2026-12-18 · Release 1, Phase 0 · **Revised:** 2026-12-18 with founder decisions D1–D5 and D14 (`DECISION_LOG.md`); again on 2026-12-18 for D18–D19 (track ownership, `OWNERSHIP_AND_CLEANUP_AUDIT.md`).
 
 **Status:** Phase 0 = **PASS WITH ACCEPTED RISKS** (founder, 2026-12-18). **G1 satisfied** (2026-12-18): D1–D17 are decided or deferred (`DECISION_LOG.md` §3). **Phase 1 is in progress, Milestone 1.1 only.** Each later milestone is approval-gated.
+
+**Track scope (D18–D19, 2026-12-18):** this plan's engineering track covers **Admin Panel and Backend API only** (`apps/admin-web`, `apps/api`, `apps/worker`, their packages and infrastructure). The customer web and mobile apps belong to the other developer's track and are not modified here. Ownership boundaries are in `OWNERSHIP_AND_CLEANUP_AUDIT.md` §5. Each phase has its own branch (`release-1/phase-N-<topic>`). Nothing is pushed to `launching-soon`.
 
 **Inputs:**
 - `REPOSITORY_AUDIT.md`
@@ -17,6 +19,7 @@
    - Its commit is verified as `38a298f3f88c2939cd3136e7113cb58a51c4bd3d`; `git ls-remote` and the local `origin/launching-soon` agree (2026-12-18).
    - The local working copy is still on `development` (`b6cbf97`) with this untracked `docs/` folder, so it is **not clean**. Switching to `launching-soon` and committing the Phase 0 docs is the first Phase 1 step (§8), and it needs approval.
    - **Nothing is merged into `main` or pushed without founder approval.**
+   - **Refined by D19 (2026-12-18):** `launching-soon` is the R1 **base** and is never pushed to. Each phase's work goes on its own branch (`release-1/phase-N-<topic>`), which is pushed only after the founder approves.
 2. **Scope (D2, decided).** The vendor-marketplace code is **retained and isolated**: nothing is deleted or renamed, it is switched off in R1 surfaces by feature flags, and its foundations are reused (ADR-011).
    - R1 scope is customer web, mobile, event management, bookings, payments, tickets, check-in, admin, CRM and RBAC.
    - **WhatsApp is excluded from R1** (C3) unless a revised scope approves it.
@@ -71,8 +74,18 @@
 
 | Milestone | Status |
 |---|---|
-| 1.1 Repository and monorepo foundation | **Done locally, awaiting founder review.** Branch switched; docs committed; D17 renames; npm workspaces (4 platform-neutral packages) + Turborepo 2.11.17; generated files untracked. See `MONOREPO_MIGRATION_MAP.md` and `docs/WORKSPACES.md`. Nothing is pushed. |
-| 1.2–1.11 | Not started; each needs approval |
+| 1.1 Repository and monorepo foundation | **Done; committed and pushed to `release-1/phase-1-foundation` (`fe817d8`).** D17 renames; npm workspaces (4 platform-neutral packages) + Turborepo 2.11.17; generated files untracked. Retained under D18, founder to confirm (P1-C8). See `MONOREPO_MIGRATION_MAP.md` and `docs/WORKSPACES.md`. |
+| 1.1a Ownership audit and cleanup (D18) | **Done locally, awaiting founder review.** The unapproved, uncommitted Milestone 1.2 (website moved to `apps/customer-web` + marketplace flag code) was backed up outside the repository and restored. Website and mobile are identical to `38a298f`; `npm run verify` 8/8. See `OWNERSHIP_AND_CLEANUP_AUDIT.md`. |
+| 1.2 Customer web migration | **Withdrawn from this track** (D18). Moving the website, and the D2 flags in customer web and mobile, belong to the Customer/Mobile track if scheduled (P1-C3, P1-C4). |
+| 1.3 `apps/admin-web` shell | Not started; needs approval. Shell only (noindex, own origin, auth placeholder). No admin features. |
+| 1.4 `apps/api` NestJS skeleton | Not started; needs approval. Skeleton only (see **Apps** below). No backend features. |
+| 1.5 `apps/worker` skeleton | Not started; needs approval |
+| 1.6 `packages/config` | Not started; needs approval |
+| 1.7 `packages/db` | **Blocked by P1-C5** (database ownership) |
+| 1.8 `infrastructure/` templates (api, worker, admin-web) | Not started; templates only, nothing deployed |
+| 1.9 CI (GitHub Actions) | Not started; needs approval. Covers this track's workspaces plus shared security jobs; the website's checks only with the other track's agreement. |
+| 1.10 Marketplace flags | **Moved to the Customer/Mobile track** (P1-C4) |
+| 1.11 Historical banners on pre-PRD docs | `docs/architecture/*`: this track. `docs/launch/*`, `docs/mobile/*`: need the other track's agreement. |
 
 The estimate is revised up by +1 ew for marketplace flag isolation and its regression tests, the incremental workspace steps, the R2 vs S3 evaluation and the production migration-state verification.
 
@@ -80,6 +93,8 @@ The estimate is revised up by +1 ew for marketplace flag isolation and its regre
 - the production 502 (RISK-O01). Fix plan: `INCIDENT_502_DIAGNOSIS.md` §5.
 - the `.gitignore` and secrets hygiene (RISK-S01)
 - XFF trust (RISK-S04)
+
+> **D18 (2026-12-18):** in the lists below, items that change the website or the mobile app are **not this track's work**: the website move, the mobile workspace step, the marketplace flags in customer web and mobile, the XFF fix and legacy-route retirement. Each waits for P1-C3, P1-C4 or P1-C6 (`DECISION_LOG.md` §4.2). `packages/db` waits for P1-C5.
 
 **Repository and workspace:**
 - Check out `launching-soon` locally (tracking `origin/launching-soon` @ `38a298f`) and confirm a clean tree.
@@ -107,6 +122,13 @@ The estimate is revised up by +1 ew for marketplace flag isolation and its regre
 - Mark the pre-PRD docs historical. Access inventory (D7 owners).
 
 **Exit gate (Milestones):** all apps build and CI is green, **including the marketplace tests with the flag on**. Also: the health endpoints are monitored on staging, and production runs under supervision.
+
+**Exit gate for this track (D18, pending founder confirmation):**
+- `admin-web`, `api` and `worker` build, lint, typecheck and test in CI.
+- The website `build` still passes, with an unchanged lockfile for its dependencies.
+- `api` `/health/live` and `/health/ready` pass locally against Docker Compose.
+
+The marketplace-flag criteria (P1-C4) and the Expo spike (P1-C3) move to the Customer/Mobile track. The staging health-monitoring criterion needs a staging host (G0).
 
 ### Phase 2 — Identity, authentication and RBAC · **6–9 ew**
 
@@ -375,6 +397,8 @@ flowchart TD
 | D15 | Storage and legal | Technical default: S3 Mumbai for private and PII data; R2 for public media only after legal review. Legal policies deferred. Not a compliance confirmation. | Storage: Phase 1; legal: Phase 5 entry | ✅ Storage decided / ⏸ legal deferred |
 | D16 | Team and timeline | 2–3 engineers + part-time QA; re-baseline after Phase 1; no fixed launch date | Phase 1 | ✅ Decided |
 | D17 | Document naming | Renamed with `git mv` (`38700e2`) | Phase 1 | ✅ Done |
+| **D18** | Track ownership | This track = **Admin Panel + Backend API only**; customer web and mobile are the other developer's. Conflicts P1-C3…P1-C9 open (`DECISION_LOG.md` §4.2). | Phase 1 | ✅ Decided / conflicts open |
+| **D19** | Branches | Never push `launching-soon`; one branch per phase, pushed after approval | Phase 1 | ✅ Decided |
 
 ### 6.1 Document conflicts: resolved
 
@@ -423,7 +447,7 @@ These are names only. **Never send secrets in chat or commit them.** Each goes i
 4. The workspace steps of ADR-001 §2 (G2 per merge), with marketplace isolation flags added before the customer-web move.
 5. Read-only migration-state verification, then the R2 vs S3 evaluation, then the api, worker and admin-web skeletons, CI and staging.
 
-**Likely changed areas:**
+**Likely changed areas** (as planned before D18. Under D18 this track does **not** change `apps/customer-web/**`, `src/lib/enquiries/security.ts` or the marketplace flag wrapper, and changes the root workspace files additively only; see `OWNERSHIP_AND_CLEANUP_AUDIT.md` §5):
 - root workspace files (`package.json` with `workspaces`, `turbo.json`, a single `package-lock.json`)
 - `apps/customer-web/**` (moved from the root)
 - `apps/admin-web/**` (new shell)

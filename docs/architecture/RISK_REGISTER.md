@@ -1,6 +1,6 @@
 # Release 1 — Risk Register
 
-**Prepared:** 2026-12-18 · Release 1, Phase 0 · **Revised:** 2026-12-18 after founder decisions D1–D5 and D14 (`DECISION_LOG.md`) · **Review cadence:** at every phase gate
+**Prepared:** 2026-12-18 · Release 1, Phase 0 · **Revised:** 2026-12-18 after founder decisions D1–D5 and D14 (`DECISION_LOG.md`) · **Revised:** 2026-12-18 for D18–D19 (track ownership, §5C) · **Review cadence:** at every phase gate
 
 ## Scoring
 
@@ -118,6 +118,24 @@
 | RISK-SC08 | **Single VPS capacity** for 4 Node services + nginx (+ Redis or DB if self-hosted). | 2 | 2 | **4 High** | Sizing check in Phase 1. Move the DB and Redis to managed services. Load test in Phase 11. | 1, 11 |
 | RISK-SC09 | **DB connection exhaustion** with multiple Node processes. | 2 | 2 | **4 High** | A pooled `DATABASE_URL` (PgBouncer or the managed pooler) and per-service pool limits. | 1 |
 
+## 5C. Track ownership and coordination (D18, 2026-12-18)
+
+Source: `OWNERSHIP_AND_CLEANUP_AUDIT.md`. This track = Admin Panel + Backend API. The Customer/Mobile track owns the website and the mobile app.
+
+| ID | Risk | Evidence | L | I | Sev | Owner | Mitigation | Status |
+|---|---|---|---|---|---|---|---|---|
+| RISK-G01 | **Unauthorised cross-track change.** This track changes customer web or mobile files again (directly, or through shared root files). | An unapproved Milestone 1.2 moved and edited the whole website locally (audit §2.1) | 2 | 3 | **6 High** | Eng lead (Admin/API) | Ownership boundaries in audit §5. Every PR lists the paths it touches. `git diff --stat` is reviewed against audit §5.3 before every commit. Shared files change additively only (P1-C7). | **Mitigating:** restored from backup and verified (audit §3) |
+| RISK-G02 | **Database ownership undefined.** Two tracks need one PostgreSQL schema; the schema and migration history live in the website's `prisma/`. Parallel schemas or migration histories would corrupt `migrate status` or the data. | P1-C5 | 3 | 3 | **9 Critical** | Founder | One schema, one migration history, one named owner (P1-C5). No schema change or migration by this track until it is decided and gate G3 passes. | **Open: founder decision needed before Milestone 1.7 / Phase 2** |
+| RISK-G03 | **Shared-dependency drift.** Adding NestJS and admin-web as workspaces hoists new packages into the root `node_modules` and the shared `package-lock.json`. That can change what the website resolves. | The root `package.json` is both the website's manifest and the workspace root (P1-C7) | 2 | 2 | **4 High** | Eng lead (Admin/API) | Pin new tools exactly. Review the lockfile diff in every PR (no version change for packages the website or mobile use). Run the website `build` in every PR's checks. | Open |
+| RISK-G04 | **Architecture items orphaned.** Approved items that need customer-web or mobile changes have no owner: the website move, mobile workspace spike, D2 marketplace flags, legacy-route retirement, the XFF fix (RISK-S04). | P1-C3, P1-C4, P1-C6 | 3 | 2 | **6 High** | Founder | Assign each one to the Customer/Mobile track, or explicitly authorise this track for a named change. Until then, this track's Phase 1 exit gate excludes them. | **Open: founder decision needed** |
+| RISK-G05 | **Shared contracts broken across tracks.** `@lp/contracts`, `@lp/utils`, `@lp/api-client` and `@lp/brand` are used by mobile and will be used by `apps/api` and admin-web. A change by one track can break the other. | Audit §5.2 | 2 | 2 | **4 High** | Both tracks | Additive changes only. No renames (P1-C1). Both tracks review contract changes. Mobile `typecheck` runs in CI once mobile joins the workspace. | Open |
+
+**Changes to existing risks (D18):**
+- **RISK-D03** (migration complexity): the website move is no longer this track's work (P1-C3). For this track the residual risk is the strangler port into `apps/api`, which leaves legacy routes in place.
+- **RISK-D08** (marketplace regression): this track no longer touches marketplace code. The restoration preserved it (`npm run verify` 8/8 after cleanup). Flag isolation is P1-C4.
+- **RISK-S04** (XFF spoofing): the fix lives in website code. The owner becomes the customer-web owner (P1-C6).
+- **RISK-T10** (generated files): still fixed by the retained Milestone 1.1 (P1-C8).
+
 ## 6. Top risks requiring founder action now
 
 **Decided on 2026-12-18:** RISK-P01 (D1), RISK-P02 (D2) and RISK-A01 (D3) are closed. RISK-O01 is now *Mitigating*, with read-only diagnosis authorised under D14.
@@ -128,6 +146,7 @@
 2. **RISK-S01** — the missing `.gitignore` on `development` (secrets-commit hazard). This is a Phase 1 step 2 item; meanwhile, never `git add -A` on `development`.
 3. ~~RISK-D09~~: closed (D6–D17 decided or deferred, 2026-12-18).
 4. **RISK-D01** — timeline re-baseline (D16).
+5. **RISK-G02 / RISK-G04 (new, D18)**: decide database ownership (P1-C5) and assign the orphaned customer-web and mobile items (P1-C3, P1-C4, P1-C6).
 
 **These three must be started in parallel:**
 

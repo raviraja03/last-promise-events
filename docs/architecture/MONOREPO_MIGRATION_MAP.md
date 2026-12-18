@@ -3,6 +3,8 @@
 **Created:** 2026-12-18 · Milestone 1.1 · **Basis:** ADR-001 (npm workspaces + Turborepo, founder D4 and P1-C1), ADR-004 (P1-C2), ADR-011 (D2)
 **Baseline:** `launching-soon` @ `38a298f`. Every move is a **separate milestone with its own approval gate**, verified after each step. Nothing here is moved in Milestone 1.1.
 
+> **D18 (2026-12-18):** the Admin/API track does not move or edit the website or the mobile app. Rows below that move website or mobile paths (1.2, the Prisma move in 1.7, the mobile workspace step) are **not this track's work** until the founder decides P1-C3 and P1-C5 (`DECISION_LOG.md` §4.2). An unapproved local execution of 1.2 was restored on 2026-12-18 (`OWNERSHIP_AND_CLEANUP_AUDIT.md`). Rows 1.3–1.6, 1.8 and 1.9 (new paths) are unaffected.
+
 ## 1. Current → target
 
 | Current path | Target path | Milestone | Depends on | Migration risk |

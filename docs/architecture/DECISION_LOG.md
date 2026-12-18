@@ -4,6 +4,7 @@
 
 **Phase 0 verdict (founder, 2026-12-18):** **PASS WITH ACCEPTED RISKS.**
 **Phase 1:** G1 is satisfied (D1–D17 are decided or deferred, 2026-12-18). **Milestone 1.1 only is authorised.** Each later milestone needs separate approval. No production change, migration or deployment is authorised.
+**Phase 1 re-scope (founder, 2026-12-18, D18–D19, §4):** this track now covers **Admin Panel and Backend API only**. Customer web and mobile belong to the other developer's track. The unapproved local Milestone 1.2 was backed up and restored (`OWNERSHIP_AND_CLEANUP_AUDIT.md`). **Phase 2 needs explicit approval.**
 
 ## 1. Decided
 
@@ -70,3 +71,28 @@ There are no calendar dates yet, because D16 re-baselines the timeline after Pha
 | D11 | Fees, GST and refund policy | **Phase 5 entry gate**, and **CA review must be complete before any payment implementation** | — |
 | D12 | Initial event formats | **Phase 4 entry gate** | — |
 | D15 (legal part) | Privacy policy, terms, data retention, refund policy; legal suitability of R2 | **Phase 5 entry gate**, or the relevant launch gate (G-Launch) if later | Legal review uses `DATA_FLOWS_AND_STORAGE.md`. |
+
+## 4. Phase 1 re-scope: development-track ownership (founder, 2026-12-18)
+
+Source: the founder's instruction "Phase 1 — Repository cleanup and architecture foundation" (2026-12-18). Audit and evidence: `OWNERSHIP_AND_CLEANUP_AUDIT.md`.
+
+### 4.1 Decided
+
+| ID | Decision | Applied in | Effect on earlier decisions |
+|---|---|---|---|
+| **D18** | **Track ownership.** This development track works **exclusively on the Admin Panel and the Backend API**. It does not modify the customer web application or the mobile application, which belong to the other developer's track. This track's unauthorised changes inside those apps are backed up outside the repository and restored. The other developer's work is preserved. A change of uncertain ownership is reported, not touched. | Audit §2–§3; ownership boundaries in audit §5; execution plan §3 Phase 1 | Narrows D4/ADR-001 for this track: the website move (ADR-001 §2 step 3) and the mobile workspace step (step 2) are no longer this track's work (P1-C3). D2 flags inside customer web and mobile move to the other track (P1-C4). |
+| **D19** | **Branches.** Never push to `launching-soon`. Every phase gets its own branch off the latest work (`release-1/phase-N-<topic>`; Phase 1: `release-1/phase-1-foundation`). A phase's branch is pushed only after the founder approves that push. Nothing is merged into `launching-soon` or `main` without approval. | Audit §1.2 | Refines D1: `launching-soon` stays the R1 **base** (`38a298f`), but no work is pushed to it. |
+
+**Restrictions carried with D18 (Phase 1):** no admin features, no backend features, no change to customer web or mobile, no production change, no database migration, no deployment.
+
+### 4.2 Conflicts raised by D18: founder decision required
+
+| # | Conflict | Recommendation | Needed by |
+|---|---|---|---|
+| P1-C3 | ADR-001 §2 steps 2–3 (mobile into the workspace; website to `apps/customer-web`) and the D4 target layout need changes in apps this track no longer owns. | **The website stays at the repository root for this track's purposes.** New apps go under `apps/admin-web`, `apps/api` and `apps/worker` anyway. Milestone 1.1 already proved the root can be the website and the workspace root at once. Steps 2–3 move to the Customer/Mobile track, if and when that track schedules them. | Before Milestone 1.3 |
+| P1-C4 | D2 marketplace isolation (`FEATURE_MARKETPLACE`, `EXPO_PUBLIC_FEATURE_MARKETPLACE`) and its Phase 1 exit criterion ("marketplace routes 404 with the flag off") need changes in customer web and mobile. | Transfer it to the Customer/Mobile track. The withdrawn implementation (3 layers + a classification test) is in the backup and can be offered as a reference. **This track's Phase 1 exit gate drops this criterion.** | Before the Phase 1 exit gate |
+| P1-C5 | **Database ownership.** The Prisma schema and the migration history live in the website's `prisma/` folder. ADR-005 and Milestone 1.7 move them to `packages/db`, which `apps/api` needs. Two schemas or two migration histories against one database would be unsafe. | Keep **one** schema and **one** migration history with **one** named owner. Recommended: hand over `prisma/` to `packages/db`, owned by the Admin/API track, in a single PR that the other developer reviews (website keeps importing the generated client). Until then this track writes no schema and no migrations. | Before Milestone 1.7, and in any case before Phase 2 |
+| P1-C6 | The legacy admin (`/admin`, `/api/admin`) and legacy API (`/api/v1`) are Admin/API concerns but sit in the website's code. ADR-002 §3 and ADR-004 §3 retire them behind flags, and the XFF fix (RISK-S04) is in `src/lib/enquiries/security.ts`. | This track builds the replacements only. Retiring a legacy route (G-Legacy) and the XFF fix are done by the customer-web owner, or with their written agreement. | Phase 2 (first replacement); RISK-S04 now |
+| P1-C7 | The root `package.json` is both the website's manifest and the workspace root, so adding `apps/api` etc. edits a file the other track owns. Hoisting new dependencies could also change the website's lockfile resolution. | Allow additive edits only (workspace entries, root scripts that target only this track's workspaces). Every PR includes a lockfile diff review and a website `build` check. | Before Milestone 1.3 |
+| P1-C8 | Milestone 1.1 (authorised, committed `af069a9`, `d349a1b`) added fields and scripts to the root `package.json` and stopped tracking generated files under `src/`. These are website paths. | **Keep.** The changes are additive, already authorised, and verified (`npm run verify` 8/8; website source identical to `38a298f`). Revert only on instruction, as its own approved step. | Founder confirmation |
+| P1-C9 | Commit `ba2cb57` ("port read from .env file", 2026-12-03, raviraja03 account) touches website files but predates this track. | Treat it as part of the customer-web baseline and do not revert it. | Founder confirmation |

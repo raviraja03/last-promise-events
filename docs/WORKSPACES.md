@@ -5,7 +5,7 @@
 
 ## Current layout (transitional)
 
-The website is still the **root package**. It moves to `apps/customer-web` in Milestone 1.2.
+The website is the **root package** and stays there for the Admin/API track (D18): it belongs to the Customer/Mobile track, and any move to `apps/customer-web` is that track's decision (P1-C3, `docs/architecture/DECISION_LOG.md` §4.2). New Admin/API apps go under `apps/` as additional workspaces.
 
 | Path | Package | In npm workspaces? | Checked by |
 |---|---|---|---|

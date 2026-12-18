@@ -2,7 +2,7 @@
 
 These are plain TypeScript source packages shared by the mobile apps and, later, the website server.
 
-- **No build step, no npm workspaces, no `node_modules` of their own.** Each consuming app compiles them and supplies their peer dependencies. See `docs/mobile/ARCHITECTURE.md` §2.1.
+- **No build step and no `node_modules` of their own.** Each consuming app compiles them and supplies their peer dependencies. Since Phase 1 Milestone 1.1, `brand`, `utils`, `contracts` and `api-client` are **npm workspaces** of the root, each with a `typecheck` script. `mobile-core` and `ui-native` join with the mobile app in a later gated step. See `docs/WORKSPACES.md`.
 - **The website does not use them yet.** It excludes `packages/` from its `tsconfig.json` and ESLint. It will alias `@lp/contracts` and `@lp/utils` when `/api/v1` is built (M2).
 
 | Package | Platform | Contents | Peer dependencies |
@@ -31,4 +31,4 @@ ui-native      → brand
 - **Imports.** Import other packages by their `@lp/*` name, never by relative `../` paths. Bare imports (`react`, `zod`, …) resolve to the consuming app's own `node_modules`.
 - **Platform.** `brand`, `utils`, `contracts` and `api-client` must stay platform-neutral: no React Native, Node or DOM-only APIs beyond `fetch`.
 - **No placeholders.** Add code here only when an app or the server uses it.
-- **Checks.** Run them with `npm run typecheck` and `npm run lint` in `apps/mobile`; both include these packages.
+- **Checks.** Run `npm run verify` at the root (platform-neutral packages), and `npm run typecheck` plus `npm run lint` in `apps/mobile` (all packages, with Expo rules).

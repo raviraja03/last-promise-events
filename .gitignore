@@ -80,3 +80,6 @@ npm-debug.log*
 
 # Local uploads (STORAGE_DRIVER=local)
 /storage/
+
+# Turborepo local cache
+.turbo/

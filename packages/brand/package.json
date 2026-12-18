@@ -4,5 +4,8 @@
   "private": true,
   "description": "LAST PROMISE design tokens and brand assets. Platform-neutral TypeScript, no dependencies.",
   "main": "src/index.ts",
-  "types": "src/index.ts"
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
 }

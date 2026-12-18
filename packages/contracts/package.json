@@ -7,5 +7,8 @@
   "types": "src/index.ts",
   "peerDependencies": {
     "zod": "^4.6.7"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
   }
 }

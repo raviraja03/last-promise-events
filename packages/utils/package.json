@@ -4,5 +4,8 @@
   "private": true,
   "description": "Pure, platform-neutral helpers shared by the web server and the mobile apps.",
   "main": "src/index.ts",
-  "types": "src/index.ts"
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
 }

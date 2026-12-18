@@ -1,0 +1,42 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "typecheck": {
+      "dependsOn": [
+        "^typecheck"
+      ],
+      "inputs": [
+        "src/**",
+        "tsconfig.json",
+        "../tsconfig.base.json",
+        "package.json"
+      ]
+    },
+    "lint": {},
+    "test": {},
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "//#lint": {
+      "cache": false
+    },
+    "//#typecheck": {
+      "cache": false
+    },
+    "//#test": {
+      "cache": false
+    },
+    "//#build": {
+      "dependsOn": [
+        "//#typecheck"
+      ],
+      "cache": false
+    }
+  }
+}

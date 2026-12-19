@@ -10,6 +10,7 @@ The website is the **root package** and stays there for the Admin/API track (D18
 | Path | Package | In npm workspaces? | Checked by |
 |---|---|---|---|
 | `/` (website) | `lastpromiseevents` | root | root `lint`, `typecheck`, `test`, `build` |
+| `apps/admin-web` | `admin-web`: staff admin shell (Next.js 16, own origin; ADR-002) | ✅ | `lint`, `typecheck`, `test`, `build` |
 | `packages/brand` | `@lp/brand` | ✅ | `typecheck` |
 | `packages/utils` | `@lp/utils` | ✅ | `typecheck` |
 | `packages/contracts` | `@lp/contracts` | ✅ | `typecheck` |

@@ -37,6 +37,19 @@
         "//#typecheck"
       ],
       "cache": false
+    },
+    "admin-web#typecheck": {
+      "dependsOn": [
+        "^typecheck"
+      ],
+      "cache": false
+    },
+    "admin-web#build": {
+      "dependsOn": [
+        "^build",
+        "admin-web#typecheck"
+      ],
+      "cache": false
     }
   }
 }

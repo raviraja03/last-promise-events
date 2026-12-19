@@ -96,3 +96,15 @@ Source: the founder's instruction "Phase 1 — Repository cleanup and architectu
 | P1-C7 | The root `package.json` is both the website's manifest and the workspace root, so adding `apps/api` etc. edits a file the other track owns. Hoisting new dependencies could also change the website's lockfile resolution. | Allow additive edits only (workspace entries, root scripts that target only this track's workspaces). Every PR includes a lockfile diff review and a website `build` check. | Before Milestone 1.3 |
 | P1-C8 | Milestone 1.1 (authorised, committed `af069a9`, `d349a1b`) added fields and scripts to the root `package.json` and stopped tracking generated files under `src/`. These are website paths. | **Keep.** The changes are additive, already authorised, and verified (`npm run verify` 8/8; website source identical to `38a298f`). Revert only on instruction, as its own approved step. | Founder confirmation |
 | P1-C9 | Commit `ba2cb57` ("port read from .env file", 2026-12-03, raviraja03 account) touches website files but predates this track. | Treat it as part of the customer-web baseline and do not revert it. | Founder confirmation |
+
+## 5. Admin panel foundation (founder, 2026-12-19)
+
+| ID | Decision | Applied in | Notes |
+|---|---|---|---|
+| **D20** | **Build `apps/admin-web` as the independent admin application** (founder instruction "Phase 2 — Admin Panel Foundation"): Next.js + TypeScript shell, layout, navigation for 16 groups (configurable by permissions), loading/empty/error states, login screens and protected-route architecture. No admin features, no full RBAC, no insecure mock authentication in production, no change to customer web or mobile, no deployment. | `apps/admin-web/**`; branch `release-1/phase-2-admin-foundation` | **Numbering:** the founder's "Phase 2" is this track's admin-web milestone (execution plan Milestone 1.3, plus the admin-web navigation and states from plan Phase 3). Plan Phase 2 (identity, auth and RBAC in `apps/api`) is still to come and needs its own approval. |
+
+**How D20 was applied within D18 and P1-C7:**
+- **Root files changed additively only:** `apps/admin-web` added to `workspaces`; `admin-web:dev|build|start` scripts; `admin-web#typecheck` and `admin-web#build` in `turbo.json`. The lockfile gains only the workspace link and `prettier@3.10.3`.
+- **Formatting:** Prettier is adopted **for admin-web only** (`format:check`). Repository-wide adoption is still a separate decision (`docs/WORKSPACES.md`).
+- **Styling:** CSS Modules instead of Tailwind. The website's Tailwind v4 build scans the whole repository, so Tailwind classes in admin-web would change the customer site's CSS output.
+- **Authentication:** the default `api` mode fails closed until `apps/api` exists. A clearly marked `development-placeholder` mode is refused under `NODE_ENV=production` (verified: a production server refuses to serve).

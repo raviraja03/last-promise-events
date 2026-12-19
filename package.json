@@ -5,6 +5,7 @@
   "type": "module",
   "packageManager": "npm@11.21.3",
   "workspaces": [
+    "apps/admin-web",
     "packages/brand",
     "packages/utils",
     "packages/contracts",
@@ -20,7 +21,10 @@
     "lint": "eslint",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "prisma generate && next typegen && tsc --noEmit",
-    "verify": "turbo run lint typecheck test build"
+    "verify": "turbo run lint typecheck test build",
+    "admin-web:dev": "npm run --workspace apps/admin-web dev",
+    "admin-web:build": "npm run --workspace apps/admin-web build",
+    "admin-web:start": "npm run --workspace apps/admin-web start"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

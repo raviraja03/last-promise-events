@@ -1,0 +1,366 @@
+/**
+ * Admin navigation: the single source for the sidebar, breadcrumbs and section routes.
+ *
+ * Every item names the permission that reveals it (ADR-007 key format `<module>.<resource?>.<action>`,
+ * PRD action superset). Navigation is deny-by-default: an item is shown only when the session holds its
+ * permission (`filterNavigation`). When the RBAC API ships (Phase 2 of the API track), sessions carry the
+ * user's real grants and these keys must match the registry in `apps/api/src/rbac/permissions.ts`.
+ * Hiding a link is UX only; apps/api enforces every action (ADR-002 §4).
+ *
+ * `phase` is the Release 1 phase that delivers the section (`docs/architecture/RELEASE_1_EXECUTION_PLAN.md`).
+ */
+
+export type NavIcon =
+  | "dashboard"
+  | "calendar"
+  | "catalogue"
+  | "inbox"
+  | "crm"
+  | "bookings"
+  | "payments"
+  | "tickets"
+  | "checkin"
+  | "customers"
+  | "access"
+  | "cms"
+  | "notifications"
+  | "support"
+  | "reports"
+  | "settings";
+
+export type NavItem = {
+  label: string;
+  href: string;
+  permission: string;
+  description: string;
+};
+
+export type NavGroup = {
+  id: string;
+  label: string;
+  icon: NavIcon;
+  phase: number;
+  items: NavItem[];
+};
+
+export const navigation: readonly NavGroup[] = [
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    icon: "dashboard",
+    phase: 10,
+    items: [
+      {
+        label: "Overview",
+        href: "/",
+        permission: "dashboard.read",
+        description: "Key figures across events, bookings, revenue and enquiries.",
+      },
+    ],
+  },
+  {
+    id: "events",
+    label: "Event Management",
+    icon: "calendar",
+    phase: 4,
+    items: [
+      {
+        label: "Events",
+        href: "/events",
+        permission: "events.read",
+        description: "Create, schedule and publish events.",
+      },
+      {
+        label: "Schedules",
+        href: "/events/schedules",
+        permission: "events.read",
+        description: "Dates, sessions and time zones for each event.",
+      },
+    ],
+  },
+  {
+    id: "catalogue",
+    label: "Catalogue",
+    icon: "catalogue",
+    phase: 4,
+    items: [
+      {
+        label: "Cities and venues",
+        href: "/catalogue/venues",
+        permission: "catalogue.venues.read",
+        description: "Cities, venues and their locations.",
+      },
+      {
+        label: "Categories and tags",
+        href: "/catalogue/taxonomy",
+        permission: "catalogue.taxonomy.read",
+        description: "Categories, tags and event formats.",
+      },
+    ],
+  },
+  {
+    id: "enquiries",
+    label: "Enquiries",
+    icon: "inbox",
+    phase: 7,
+    items: [
+      {
+        label: "All enquiries",
+        href: "/enquiries",
+        permission: "enquiries.read",
+        description: "Incoming event enquiries from the website and apps.",
+      },
+    ],
+  },
+  {
+    id: "crm",
+    label: "CRM",
+    icon: "crm",
+    phase: 7,
+    items: [
+      {
+        label: "Leads",
+        href: "/crm/leads",
+        permission: "crm.leads.read",
+        description: "Lead pipeline, assignment and follow-ups.",
+      },
+      {
+        label: "Proposals",
+        href: "/crm/proposals",
+        permission: "crm.proposals.read",
+        description: "Proposals, revisions and acceptance.",
+      },
+    ],
+  },
+  {
+    id: "bookings",
+    label: "Bookings",
+    icon: "bookings",
+    phase: 5,
+    items: [
+      {
+        label: "Orders",
+        href: "/bookings",
+        permission: "bookings.read",
+        description: "Ticket orders, attendees and their status.",
+      },
+    ],
+  },
+  {
+    id: "payments",
+    label: "Payments",
+    icon: "payments",
+    phase: 5,
+    items: [
+      {
+        label: "Transactions",
+        href: "/payments",
+        permission: "payments.read",
+        description: "Captured payments and reconciliation.",
+      },
+      {
+        label: "Refunds",
+        href: "/payments/refunds",
+        permission: "refunds.read",
+        description: "Refund requests and approvals.",
+      },
+    ],
+  },
+  {
+    id: "tickets",
+    label: "Tickets",
+    icon: "tickets",
+    phase: 5,
+    items: [
+      {
+        label: "Issued tickets",
+        href: "/tickets",
+        permission: "tickets.read",
+        description: "Issued tickets, transfers and cancellations.",
+      },
+    ],
+  },
+  {
+    id: "check-in",
+    label: "Check-in",
+    icon: "checkin",
+    phase: 6,
+    items: [
+      {
+        label: "Scanner",
+        href: "/check-in",
+        permission: "tickets.check_in",
+        description: "Scan tickets at the gate and look up attendees.",
+      },
+    ],
+  },
+  {
+    id: "customers",
+    label: "Customers",
+    icon: "customers",
+    phase: 7,
+    items: [
+      {
+        label: "Customers",
+        href: "/customers",
+        permission: "customers.read",
+        description: "Customer accounts, companies and history.",
+      },
+    ],
+  },
+  {
+    id: "access",
+    label: "Staff and Access",
+    icon: "access",
+    phase: 2,
+    items: [
+      {
+        label: "Staff users",
+        href: "/access/users",
+        permission: "rbac.users.read",
+        description: "Staff accounts, invitations and MFA status.",
+      },
+      {
+        label: "Roles and permissions",
+        href: "/access/roles",
+        permission: "rbac.roles.read",
+        description: "Roles, permission grants, scopes and overrides.",
+      },
+      {
+        label: "Audit log",
+        href: "/access/audit",
+        permission: "audit.read",
+        description: "Who did what, when, with before and after values.",
+      },
+    ],
+  },
+  {
+    id: "cms",
+    label: "CMS",
+    icon: "cms",
+    phase: 4,
+    items: [
+      {
+        label: "Content",
+        href: "/cms",
+        permission: "cms.read",
+        description: "Pages, banners, FAQs, policies and blog posts.",
+      },
+    ],
+  },
+  {
+    id: "notifications",
+    label: "Notifications",
+    icon: "notifications",
+    phase: 9,
+    items: [
+      {
+        label: "Templates and delivery",
+        href: "/notifications",
+        permission: "notifications.read",
+        description: "Email, push and SMS templates and delivery logs.",
+      },
+    ],
+  },
+  {
+    id: "support",
+    label: "Support",
+    icon: "support",
+    phase: 9,
+    items: [
+      {
+        label: "Cases",
+        href: "/support",
+        permission: "support.read",
+        description: "Support cases, assignment and SLAs.",
+      },
+    ],
+  },
+  {
+    id: "reports",
+    label: "Reports",
+    icon: "reports",
+    phase: 10,
+    items: [
+      {
+        label: "Reports",
+        href: "/reports",
+        permission: "reports.read",
+        description: "Booking, CRM and finance reports and exports.",
+      },
+    ],
+  },
+  {
+    id: "settings",
+    label: "Settings",
+    icon: "settings",
+    phase: 10,
+    items: [
+      {
+        label: "System settings",
+        href: "/settings",
+        permission: "settings.read",
+        description: "Feature flags, fees and system configuration.",
+      },
+    ],
+  },
+];
+
+/** Every permission key referenced by the navigation. */
+export function navigationPermissions(groups: readonly NavGroup[] = navigation): string[] {
+  return [...new Set(groups.flatMap((group) => group.items.map((item) => item.permission)))];
+}
+
+/** Deny by default: keeps only items whose permission is granted, and drops groups left empty. */
+export function filterNavigation(groups: readonly NavGroup[], granted: Iterable<string>): NavGroup[] {
+  const allowed = new Set(granted);
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => allowed.has(item.permission)) }))
+    .filter((group) => group.items.length > 0);
+}
+
+export type NavMatch = { group: NavGroup; item: NavItem };
+
+/** Exact match of a pathname (no trailing slash) to a navigation item. */
+export function findNavItem(pathname: string, groups: readonly NavGroup[] = navigation): NavMatch | null {
+  const normalised = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  for (const group of groups) {
+    const item = group.items.find((candidate) => candidate.href === normalised);
+    if (item) return { group, item };
+  }
+  return null;
+}
+
+export type Breadcrumb = { label: string; href?: string };
+
+/** Dashboard › Group › Item. The last crumb has no link (it is the current page). */
+export function breadcrumbsFor(pathname: string, groups: readonly NavGroup[] = navigation): Breadcrumb[] {
+  const match = findNavItem(pathname, groups);
+  if (!match || match.item.href === "/") return [{ label: "Dashboard" }];
+  const crumbs: Breadcrumb[] = [{ label: "Dashboard", href: "/" }, { label: match.group.label }];
+  if (match.group.items.length > 1 || match.item.label !== match.group.label) {
+    crumbs.push({ label: match.item.label });
+  }
+  return crumbs;
+}
+
+/** True when `href` is the page itself or an ancestor of it ("/" only matches itself). */
+export function isActivePath(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * The single sidebar link to highlight: the most specific matching href, so `/payments/refunds` marks
+ * "Refunds", not its ancestor "Transactions" (`/payments`). Deeper pages (e.g. `/events/123`) highlight
+ * their nearest listed ancestor.
+ */
+export function activeHrefFor(pathname: string, groups: readonly NavGroup[] = navigation): string | null {
+  let best: string | null = null;
+  for (const group of groups) {
+    for (const { href } of group.items) {
+      if (isActivePath(pathname, href) && (best === null || href.length > best.length)) best = href;
+    }
+  }
+  return best;
+}

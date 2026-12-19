@@ -1,0 +1,15 @@
+# Build output
+/dist/
+/dist-test/
+*.tsbuildinfo
+
+# Generated Prisma client and the read-only schema copy it is generated from
+/src/generated/
+/.prisma/
+
+# Exported OpenAPI document (regenerate with `npm run openapi`)
+/openapi.json
+
+# Local env files: never commit secrets
+.env*
+!.env.example

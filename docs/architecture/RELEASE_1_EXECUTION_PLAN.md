@@ -78,7 +78,7 @@
 | 1.1a Ownership audit and cleanup (D18) | **Done locally, awaiting founder review.** The unapproved, uncommitted Milestone 1.2 (website moved to `apps/customer-web` + marketplace flag code) was backed up outside the repository and restored. Website and mobile are identical to `38a298f`; `npm run verify` 8/8. See `OWNERSHIP_AND_CLEANUP_AUDIT.md`. |
 | 1.2 Customer web migration | **Withdrawn from this track** (D18). Moving the website, and the D2 flags in customer web and mobile, belong to the Customer/Mobile track if scheduled (P1-C3, P1-C4). |
 | 1.3 `apps/admin-web` shell | **Done locally, awaiting founder review** (founder "Phase 2 — Admin Panel Foundation", D20). Next.js 16 shell with layout, 16 permission-ready navigation groups, states, protected-route architecture and API client, with **no admin features, no real auth and no RBAC**. Branch `release-1/phase-2-admin-foundation`; not pushed. See `apps/admin-web/README.md`. |
-| 1.4 `apps/api` NestJS skeleton | Not started; needs approval. Skeleton only (see **Apps** below). No backend features. |
+| 1.4 `apps/api` NestJS skeleton | **Done locally, awaiting founder review** (founder "Phase 3 — NestJS Backend Foundation", D21). Bootstrap, zod config, envelopes, validation, `/api/v1` versioning, pino + correlation IDs, Helmet, CORS, rate limiting, Swagger, health/readiness, read-only Prisma, graceful shutdown and 19 module boundaries, with **no business endpoints and no sessions**. Branch `release-1/phase-3-api-foundation`; not pushed. See `API_DEVELOPMENT_GUIDE.md` and `apps/api/README.md`. |
 | 1.5 `apps/worker` skeleton | Not started; needs approval |
 | 1.6 `packages/config` | Not started; needs approval |
 | 1.7 `packages/db` | **Blocked by P1-C5** (database ownership) |

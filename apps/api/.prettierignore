@@ -1,0 +1,5 @@
+dist
+dist-test
+src/generated
+.prisma
+openapi.json

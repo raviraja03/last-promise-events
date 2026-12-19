@@ -50,6 +50,28 @@
         "admin-web#typecheck"
       ],
       "cache": false
+    },
+    "api#typecheck": {
+      "dependsOn": [
+        "^typecheck"
+      ],
+      "cache": false
+    },
+    "api#build": {
+      "dependsOn": [
+        "^build",
+        "api#typecheck"
+      ],
+      "cache": false
+    },
+    "api#test": {
+      "dependsOn": [
+        "api#typecheck"
+      ],
+      "cache": false
+    },
+    "api#lint": {
+      "cache": false
     }
   }
 }

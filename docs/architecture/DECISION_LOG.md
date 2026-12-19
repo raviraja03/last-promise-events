@@ -108,3 +108,24 @@ Source: the founder's instruction "Phase 1 — Repository cleanup and architectu
 - **Formatting:** Prettier is adopted **for admin-web only** (`format:check`). Repository-wide adoption is still a separate decision (`docs/WORKSPACES.md`).
 - **Styling:** CSS Modules instead of Tailwind. The website's Tailwind v4 build scans the whole repository, so Tailwind classes in admin-web would change the customer site's CSS output.
 - **Authentication:** the default `api` mode fails closed until `apps/api` exists. A clearly marked `development-placeholder` mode is refused under `NODE_ENV=production` (verified: a production server refuses to serve).
+
+## 6. NestJS backend foundation (founder, 2026-12-19)
+
+| ID | Decision | Applied in | Notes |
+|---|---|---|---|
+| **D21** | **Build the `apps/api` NestJS foundation** (founder instruction "Phase 3 — NestJS Backend Foundation"): bootstrap, zod config, validation, exception filter, response envelope, `/api/v1` versioning, pino logging with correlation IDs, CORS, security headers, rate limiting, Swagger, health/readiness, Prisma integration, graceful shutdown, and the 19 module boundaries. No business endpoints, no destructive database change, no migration, no deployment, no customer-web or mobile change. | `apps/api/**`, `docs/architecture/API_DEVELOPMENT_GUIDE.md`; branch `release-1/phase-3-api-foundation` | **Numbering:** the founder's "Phase 3" is execution-plan Milestone 1.4 (`apps/api` skeleton). Plan Phase 2 (identity, sessions, RBAC tables) is still to come and needs P1-C5 for any new table. |
+
+**Engineering choices made under D21** (reversible; flagged for founder review):
+
+| # | Choice | Why |
+|---|---|---|
+| D21.1 | **Envelopes:** success `{ success: true, data, meta?, requestId }`; error `{ success: false, error: { code, message, details[], fields? }, requestId }`. `fields` (first message per path) appears on `VALIDATION_FAILED` only. | TRD §6 shape, plus `fields` so `@lp/api-client` and the mobile contract keep working unchanged. |
+| D21.2 | **Error codes:** the TRD §6 list plus the codes the website's v1 routes already use (`SESSION_EXPIRED`, `INVALID_CREDENTIALS`, `ALREADY_EXISTS`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `UPGRADE_REQUIRED`, …). Validation failures are **422**. | One vocabulary across old and new APIs eases the strangler migration. |
+| D21.3 | **Validation:** zod v4 through Nest 12's built-in Standard Schema pipe (`@Body({ schema })`); OpenAPI generated from the same schemas by `@nestjs/swagger` 12. No `class-validator`, no `@nestjs/config`. | ADR-004 asks for zod; the built-in support avoids a third-party adapter. |
+| D21.4 | **Health under `/api/v1/health/*`** (the plan table showed `/health/*`); **Swagger at `/api/v1/docs`**, off in production by default. | One prefix for nginx to route to the API host. |
+| D21.5 | **Build tooling:** ESM (`module: nodenext`), plain `tsc`, `node --test`; no Nest CLI, Jest or SWC. Prettier for `apps/api` only. | NestJS 12 is ESM-only; this keeps the toolchain small and matches admin-web's `node --test`. |
+| D21.6 | **Prisma, read-only:** the API generates its own client from a copy of the root `prisma/schema.prisma` (only the output path rewritten) into an ignored folder. It never edits the schema and never migrates. | Respects P1-C5 / RISK-G02 while giving the API typed access. |
+| D21.7 | **Secure defaults:** bind `127.0.0.1:4000`; CORS off; `TRUST_PROXY` off (`true` refused); `DATABASE_URL` required in production; deny-by-default guards with no auth bypass (`NoSessionAuthenticator` → 401). | ADR-006/007, RISK-S04 lesson. |
+
+**How D21 was applied within D18 and P1-C7:** root files changed additively only: `apps/api` added to `workspaces`; `api:dev|build|start` scripts; `api#lint|typecheck|build|test` in `turbo.json`. The lockfile gains only new packages (NestJS 12.7.3, `@nestjs/swagger` 12.1.3, `@nestjs/throttler` 6.8.0, `nestjs-pino` 5.3.2, pino 10.4.0, helmet 9.0.0, `@types/express` 5.0.6 and their dependencies). **No existing package changed version**, checked entry by entry against the pre-install lockfile. The `@scarf/scarf` postinstall (telemetry, pulled in by `swagger-ui-dist`) stays blocked by npm's `allowScripts`.
+

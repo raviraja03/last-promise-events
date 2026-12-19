@@ -6,6 +6,7 @@
   "packageManager": "npm@11.21.3",
   "workspaces": [
     "apps/admin-web",
+    "apps/api",
     "packages/brand",
     "packages/utils",
     "packages/contracts",
@@ -24,7 +25,10 @@
     "verify": "turbo run lint typecheck test build",
     "admin-web:dev": "npm run --workspace apps/admin-web dev",
     "admin-web:build": "npm run --workspace apps/admin-web build",
-    "admin-web:start": "npm run --workspace apps/admin-web start"
+    "admin-web:start": "npm run --workspace apps/admin-web start",
+    "api:dev": "npm run --workspace apps/api dev",
+    "api:build": "npm run --workspace apps/api build",
+    "api:start": "npm run --workspace apps/api start"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

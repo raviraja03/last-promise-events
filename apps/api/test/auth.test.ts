@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import type { Principal } from "../src/modules/auth/index.js";
+import { isPermissionKey, RequirePermission } from "../src/modules/rbac/index.js";
+import { getJson, startApp } from "./helpers.js";
+
+function authenticatorFor(principal: Principal | null) {
+  return { authenticate: async () => principal };
+}
+
+const staff = (permissions: string[]): Principal => ({
+  kind: "staff",
+  id: "staff-1",
+  permissions: new Set(permissions),
+});
+
+describe("authentication and permission guards", () => {
+  it("default (no session store): protected routes are 401, public routes open", async () => {
+    const running = await startApp();
+    try {
+      const secure = await fetch(`${running.baseUrl}/api/v1/probe/secure`);
+      assert.equal(secure.status, 401);
+      assert.equal((await getJson(secure)).error.code, "UNAUTHENTICATED");
+      // A bearer token is not a bypass: there is no session store to accept it.
+      const withToken = await fetch(`${running.baseUrl}/api/v1/probe/secure`, {
+        headers: { Authorization: "Bearer anything" },
+      });
+      assert.equal(withToken.status, 401);
+      assert.equal((await fetch(`${running.baseUrl}/api/v1/health/live`)).status, 200);
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("refuses a principal without the permission (403) and admits one with it", async () => {
+    const without = await startApp({ authenticator: authenticatorFor(staff(["probe.write"])) });
+    try {
+      const response = await fetch(`${without.baseUrl}/api/v1/probe/secure`);
+      assert.equal(response.status, 403);
+      assert.equal((await getJson(response)).error.code, "FORBIDDEN");
+    } finally {
+      await without.close();
+    }
+
+    const withPermission = await startApp({ authenticator: authenticatorFor(staff(["probe.read"])) });
+    try {
+      const response = await fetch(`${withPermission.baseUrl}/api/v1/probe/secure`);
+      assert.equal(response.status, 200);
+      assert.deepEqual((await getJson(response)).data, { id: "staff-1" });
+    } finally {
+      await withPermission.close();
+    }
+  });
+
+  it("denies by default: a route with neither @Public nor @RequirePermission is 403 even for staff", async () => {
+    const running = await startApp({ authenticator: authenticatorFor(staff(["probe.read"])) });
+    try {
+      const response = await fetch(`${running.baseUrl}/api/v1/probe/undecorated`);
+      assert.equal(response.status, 403);
+      assert.ok(!JSON.stringify(await getJson(response)).includes("reached"));
+    } finally {
+      await running.close();
+    }
+  });
+
+  it("validates permission keys at decoration time (ADR-007)", () => {
+    for (const key of ["crm.leads.read", "reports.export", "bookings.support"])
+      assert.ok(isPermissionKey(key), key);
+    for (const key of ["crm", "crm.*", "CRM.read", "crm.leads.read.extra", "crm..read", "crm.read "]) {
+      assert.ok(!isPermissionKey(key), key);
+    }
+    assert.throws(() => RequirePermission("crm.*"), /Invalid permission key/);
+  });
+});

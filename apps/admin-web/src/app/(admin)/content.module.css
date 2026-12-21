@@ -1,0 +1,197 @@
+/* Shared layout for the catalogue, events, media and CMS screens (Phase 5); the same patterns as access.module.css. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.table th {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.mono {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 13px;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.columns {
+  display: grid;
+  gap: var(--space-6);
+  /* One column on small screens that never grows past the viewport (tables scroll inside their card). */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  margin-bottom: var(--space-4);
+}
+
+.filters label {
+  display: grid;
+  gap: var(--space-1);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.filters input,
+.filters select {
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.pager {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-4);
+  font-size: 13px;
+}
+
+.details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  padding: var(--space-2) 0;
+}
+
+.details[open] summary {
+  margin-bottom: var(--space-3);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.definition {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  font-size: 14px;
+}
+
+.definition dt {
+  color: var(--color-text-muted);
+}
+
+.grantGrid {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.wide {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.checklist {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: grid;
+  gap: var(--space-1);
+  font-size: 14px;
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.actionsRow > * {
+  flex: 1 1 260px;
+}
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+
+.thumb {
+  display: grid;
+  gap: var(--space-2);
+  font-size: 13px;
+}
+
+.thumb img,
+.cover {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted, #f4f4f5);
+}
+
+.cover {
+  max-width: 360px;
+}
+
+.rowEditor {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+
+.pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+}
+
+/* The CSP forbids inline style attributes; these replace them. */
+.indent {
+  padding-left: var(--space-5);
+}
+
+.contents {
+  display: contents;
+}

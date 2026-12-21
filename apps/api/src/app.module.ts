@@ -11,6 +11,7 @@ import { EventsBusModule } from "./common/events/index.js";
 import { EmailModule } from "./infrastructure/email/index.js";
 import { PrismaModule } from "./infrastructure/prisma/index.js";
 import { SecurityModule } from "./infrastructure/security/index.js";
+import { StorageModule } from "./infrastructure/storage/index.js";
 import { loggerOptions } from "./logging.js";
 import { AuthGuard } from "./modules/auth/index.js";
 import { DOMAIN_MODULES } from "./modules/index.js";
@@ -41,6 +42,7 @@ export class AppModule {
         PrismaModule,
         SecurityModule,
         EmailModule.register(config),
+        StorageModule.register(config),
         EventsBusModule,
         ...Object.values(DOMAIN_MODULES),
         ...(options.extraImports ?? []),

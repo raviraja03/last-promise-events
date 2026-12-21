@@ -94,6 +94,12 @@ export const envSchema = z
     ADMIN_WEB_BASE_URL: webOrigin.default("http://localhost:3001"),
     /** Only the development outbox exists until an email provider is chosen (D7). */
     EMAIL_TRANSPORT: z.enum(["dev-outbox"]).default("dev-outbox"),
+    /** Only the local-disk driver exists until the S3 bucket is provisioned (D15, gate G0). */
+    MEDIA_STORAGE: z.enum(["local"]).default("local"),
+    /** Folder for the local media driver (relative to the working directory). Never used in production. */
+    MEDIA_LOCAL_DIR: z.string().trim().min(1).max(400).default(".media-local"),
+    /** Largest accepted image upload, in bytes (default 5 MiB, at most 20 MiB). */
+    MEDIA_MAX_BYTES: positiveInt(1_024, 20 * 1024 * 1024).default(5 * 1024 * 1024),
 
     CORS_ALLOWED_ORIGINS: originList.default([]),
     TRUST_PROXY: trustProxy.default(false),
@@ -117,6 +123,13 @@ export const envSchema = z
         code: "custom",
         path: ["EMAIL_TRANSPORT"],
         message: "dev-outbox is refused in production; configure an email provider first (D7)",
+      });
+    }
+    if (env.MEDIA_STORAGE === "local") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["MEDIA_STORAGE"],
+        message: "local storage is refused in production; configure S3 storage first (D15)",
       });
     }
     if (!env.ADMIN_WEB_BASE_URL.startsWith("https://")) {
@@ -160,6 +173,7 @@ export interface AppConfig {
   };
   readonly adminWebBaseUrl: string;
   readonly email: { readonly transport: "dev-outbox" };
+  readonly media: { readonly storage: "local"; readonly localDir: string; readonly maxBytes: number };
   readonly http: {
     readonly corsAllowedOrigins: readonly string[];
     readonly trustProxy: false | "loopback" | number;
@@ -219,6 +233,7 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
     },
     adminWebBaseUrl: env.ADMIN_WEB_BASE_URL,
     email: { transport: env.EMAIL_TRANSPORT },
+    media: { storage: env.MEDIA_STORAGE, localDir: env.MEDIA_LOCAL_DIR, maxBytes: env.MEDIA_MAX_BYTES },
     http: {
       corsAllowedOrigins: env.CORS_ALLOWED_ORIGINS,
       trustProxy: env.TRUST_PROXY,

@@ -2,8 +2,10 @@
  * The code-owned permission registry (ADR-007 §1), synced to the `permissions` table by `seed:rbac`.
  *
  * It lists ONLY the permissions that an implemented endpoint enforces. Keys for modules not built yet
- * (events, bookings, payments, …) are registered by the phase that builds them, so nothing can be
- * granted before it exists. Keys are never renamed or reused: deprecate them instead.
+ * (bookings, payments, …) are registered by the phase that builds them, so nothing can be granted
+ * before it exists. Keys are never renamed or reused: deprecate them instead.
+ * Phase 4 (D22.6): rbac.* and audit.read. Phase 5 (D23): events.*, tickets.manage, catalogue.manage,
+ * media.upload and cms.*, as named in the API plan §3.5 and the founder's Phase 5 brief.
  * The default grants per role are NOT here: they await founder approval (D9; see
  * docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md).
  */
@@ -18,7 +20,7 @@ export interface PermissionDefinition {
   readonly riskLevel: RiskLevel;
   readonly description: string;
   /** Scope types that make sense for this permission (the grant editor offers only these). */
-  readonly scopes: readonly ("GLOBAL" | "DEPARTMENT" | "OWNED_RECORD")[];
+  readonly scopes: readonly ("GLOBAL" | "DEPARTMENT" | "CITY" | "EVENT" | "OWNED_RECORD")[];
 }
 
 function define(
@@ -71,6 +73,48 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
   define("rbac.scopes.manage", "high", "Assign and revoke staff access scopes (department, city, event)."),
   define("rbac.departments.manage", "normal", "Create staff departments."),
   define("audit.read", "high", "Read the admin audit log."),
+
+  // Phase 5: event catalogue (events inherit their city, so a CITY grant covers the city's events).
+  define(
+    "events.read",
+    "normal",
+    "View catalogue events in any state, with schedules, media, ticket types, status and audit history.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define("events.create", "normal", "Create and duplicate catalogue events (as drafts).", ["GLOBAL", "CITY"]),
+  define(
+    "events.update",
+    "normal",
+    "Edit event details, venue, schedule, media, tags and SEO; submit for review or withdraw a submission.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define("events.publish", "high", "Publish and unpublish events, and return events under review to draft.", [
+    "GLOBAL",
+    "CITY",
+    "EVENT",
+  ]),
+  define("events.archive", "high", "Archive draft or unpublished events (permanent).", [
+    "GLOBAL",
+    "CITY",
+    "EVENT",
+  ]),
+  define(
+    "tickets.manage",
+    "high",
+    "Configure ticket types: kinds, prices, quantities, order limits and sales windows.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define("catalogue.manage", "normal", "Manage cities, event categories and subcategories, tags and venues."),
+  define("media.upload", "normal", "Upload images to the media library and edit their alt text."),
+
+  // Phase 5: CMS (ADM-12).
+  define(
+    "cms.read",
+    "normal",
+    "View CMS pages, policies, blog posts, banners, FAQs and testimonials in any state.",
+  ),
+  define("cms.manage", "normal", "Create, edit and archive CMS content."),
+  define("cms.publish", "high", "Publish and unpublish CMS content."),
 ];
 
 const BY_KEY = new Map(PERMISSIONS.map((permission) => [permission.key, permission]));

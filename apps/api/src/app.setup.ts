@@ -8,6 +8,7 @@ import { ApiException } from "./common/http/api-exception.js";
 import { ErrorCode } from "./common/http/error-codes.js";
 import { resolveRequestId } from "./common/http/request-id.js";
 import type { AppConfig } from "./config/index.js";
+import { MEDIA_UPLOAD_CONTENT_TYPES, MEDIA_UPLOAD_PATH } from "./modules/media/index.js";
 import { DOCS_PATH, setupSwagger } from "./openapi.js";
 
 export const API_PREFIX = "api";
@@ -102,15 +103,20 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): IN
     );
   });
 
-  // JSON only: a body in any other format is refused before it is parsed.
+  // JSON only: a body in any other format is refused before it is parsed. The one exception is the
+  // image upload route, which takes raw bytes (verified from their content by the media module).
   app.use((req: Request, _res: Response, next: NextFunction) => {
-    if (BODY_METHODS.has(req.method) && hasBody(req) && !req.is("application/json")) {
+    const imageUpload =
+      req.method === "POST" && req.path === MEDIA_UPLOAD_PATH && req.is(MEDIA_UPLOAD_CONTENT_TYPES) !== false;
+    if (BODY_METHODS.has(req.method) && hasBody(req) && !imageUpload && !req.is("application/json")) {
       next(new ApiException(ErrorCode.UNSUPPORTED_MEDIA_TYPE));
       return;
     }
     next();
   });
   app.useBodyParser("json", { limit: config.http.bodyLimit });
+  // Reaches only the upload route: every other non-JSON body was refused above.
+  app.useBodyParser("raw", { type: MEDIA_UPLOAD_CONTENT_TYPES, limit: config.media.maxBytes });
 
   app.setGlobalPrefix(API_PREFIX);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });

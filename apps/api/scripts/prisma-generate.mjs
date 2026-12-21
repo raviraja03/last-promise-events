@@ -1,8 +1,10 @@
 // Generates the API's Prisma client from the shared schema at the repository root, READ-ONLY.
 //
-// The root prisma/schema.prisma belongs to the website (see OWNERSHIP_AND_CLEANUP_AUDIT.md §5) and
-// database ownership is still an open founder decision (P1-C5). Until it is settled the API:
-//   - never edits the schema and never runs migrations (one schema, one migration history);
+// The root prisma/schema.prisma is shared with the website (see OWNERSHIP_AND_CLEANUP_AUDIT.md §5) and
+// database ownership is still an open founder decision (P1-C5). The founder-approved additive sections
+// (staff auth D22, catalogue and CMS D23) are edited by hand in reviewed changes, never by tooling. This
+// script and the API process:
+//   - never edit the schema and never run migrations (one schema, one migration history);
 //   - copies the schema to an ignored folder, rewriting ONLY the generator output path so the
 //     client lands in apps/api/src/generated/prisma instead of the website's src/generated/prisma.
 import { spawnSync } from "node:child_process";

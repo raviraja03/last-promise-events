@@ -59,7 +59,7 @@ test("filterNavigation keeps only granted items and drops empty groups", () => {
   assert.deepEqual(
     result.map((group) => [group.label, group.items.map((item) => item.label)]),
     [
-      ["Event Management", ["Events", "Schedules"]],
+      ["Event Management", ["Events"]],
       ["Staff and Access", ["Roles and permissions"]],
     ],
   );
@@ -88,6 +88,12 @@ test("breadcrumbs", () => {
     { label: "Dashboard", href: "/" },
     { label: "CRM" },
     { label: "Leads" },
+  ]);
+  // Pages below a listed section link back to it.
+  assert.deepEqual(breadcrumbsFor("/events/123"), [
+    { label: "Dashboard", href: "/" },
+    { label: "Event Management" },
+    { label: "Events", href: "/events" },
   ]);
   // Unknown paths (404s, development pages) fall back to the root crumb.
   assert.deepEqual(breadcrumbsFor("/nope"), [{ label: "Dashboard" }]);

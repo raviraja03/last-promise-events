@@ -20,7 +20,7 @@ export function Breadcrumbs() {
               {index > 0 ? (
                 <ChevronRight size={14} className={styles.crumbSeparator} aria-hidden="true" />
               ) : null}
-              {last ? (
+              {last && !crumb.href ? (
                 <span className={styles.crumbCurrent} aria-current="page">
                   {crumb.label}
                 </span>

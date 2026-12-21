@@ -888,3 +888,323 @@ model AdminAuditLog {
   @@index([occurredAt], map: "admin_audit_logs_occurred_idx")
   @@map("admin_audit_logs")
 }
+
+// ─── Release 1 catalogue, events and CMS (Phase 5, D23; owned by apps/api) ─────
+// Additive only. The marketplace `events` and `media_assets` tables above are untouched (D2): the R1
+// catalogue uses `catalogue_events` and `media_files`. Staff actor columns are plain UUIDs (no FK), as
+// in the Phase 4 tables. CHECK constraints are hand-written in the migration (D22.9).
+
+/// Cities that venues and events belong to. The RBAC CITY scope refers to these IDs.
+model City {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String           @unique(map: "cities_slug_key") @db.VarChar(80)
+  name      String           @db.VarChar(120)
+  state     String           @db.VarChar(120)
+  timezone  String           @default("Asia/Kolkata") @db.VarChar(64)
+  isActive  Boolean          @default(true) @map("is_active")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  venues    Venue[]
+  events    CatalogueEvent[]
+
+  @@map("cities")
+}
+
+/// Two levels: a category, or a subcategory (parent set). Depth is enforced in code.
+model EventCategory {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId    String?          @map("parent_id") @db.Uuid
+  slug        String           @unique(map: "event_categories_slug_key") @db.VarChar(80)
+  name        String           @db.VarChar(120)
+  description String?          @db.VarChar(500)
+  sortOrder   Int              @default(0) @map("sort_order")
+  isActive    Boolean          @default(true) @map("is_active")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parent      EventCategory?   @relation("EventCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children    EventCategory[]  @relation("EventCategoryTree")
+  events      CatalogueEvent[]
+
+  @@index([parentId], map: "event_categories_parent_idx")
+  @@map("event_categories")
+}
+
+model EventTag {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String         @unique(map: "event_tags_slug_key") @db.VarChar(60)
+  name      String         @db.VarChar(80)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  links     EventTagLink[]
+
+  @@map("event_tags")
+}
+
+model Venue {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cityId             String           @map("city_id") @db.Uuid
+  slug               String           @unique(map: "venues_slug_key") @db.VarChar(120)
+  name               String           @db.VarChar(160)
+  addressLine1       String           @map("address_line1") @db.VarChar(200)
+  addressLine2       String?          @map("address_line2") @db.VarChar(200)
+  locality           String?          @db.VarChar(120)
+  /// Indian PIN (6 digits). Named `pin`, not `postal_code`: the audit trail redacts keys matching /code/.
+  pin                String           @db.VarChar(6)
+  latitude           Decimal?         @db.Decimal(9, 6)
+  longitude          Decimal?         @db.Decimal(9, 6)
+  capacity           Int?
+  facilities         String[]         @default([]) @db.VarChar(60)
+  accessibilityNotes String?          @map("accessibility_notes") @db.VarChar(1000)
+  mapUrl             String?          @map("map_url") @db.VarChar(500)
+  isActive           Boolean          @default(true) @map("is_active")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  city               City             @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  events             CatalogueEvent[]
+
+  @@index([cityId], map: "venues_city_idx")
+  @@map("venues")
+}
+
+/// Images uploaded by staff for the catalogue and CMS. Bytes live in object storage (local driver in
+/// development, S3 once provisioned: D15). Type, size and dimensions are verified from the bytes.
+model MediaFile {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storageKey       String           @unique(map: "media_files_storage_key_key") @map("storage_key") @db.VarChar(200)
+  mimeType         String           @map("mime_type") @db.VarChar(50)
+  byteSize         Int              @map("byte_size")
+  width            Int
+  height           Int
+  sha256           String           @db.VarChar(64)
+  originalName     String           @map("original_name") @db.VarChar(200)
+  altText          String?          @map("alt_text") @db.VarChar(300)
+  uploadedById     String?          @map("uploaded_by_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  eventCovers      CatalogueEvent[]
+  eventMedia       EventMedia[]
+  pageCovers       CmsPage[]
+  banners          CmsBanner[]
+  testimonials     CmsTestimonial[]
+
+  @@index([createdAt], map: "media_files_created_idx")
+  @@map("media_files")
+}
+
+/// The Release 1 bookable catalogue event (ADR-005 §4: not the marketplace `events` table).
+/// DRAFT → IN_REVIEW → PUBLISHED ⇄ UNPUBLISHED; DRAFT or UNPUBLISHED → ARCHIVED (terminal).
+model CatalogueEvent {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug           String               @unique(map: "catalogue_events_slug_key") @db.VarChar(120)
+  title          String               @db.VarChar(160)
+  summary        String               @db.VarChar(300)
+  description    String               @default("")
+  categoryId     String               @map("category_id") @db.Uuid
+  cityId         String               @map("city_id") @db.Uuid
+  venueId        String?              @map("venue_id") @db.Uuid
+  status         String               @default("DRAFT") @db.VarChar(12)
+  timezone       String               @default("Asia/Kolkata") @db.VarChar(64)
+  startsAt       DateTime             @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime             @map("ends_at") @db.Timestamptz(6)
+  capacity       Int?
+  coverMediaId   String?              @map("cover_media_id") @db.Uuid
+  seoTitle       String?              @map("seo_title") @db.VarChar(70)
+  seoDescription String?              @map("seo_description") @db.VarChar(160)
+  publishedAt    DateTime?            @map("published_at") @db.Timestamptz(6)
+  archivedAt     DateTime?            @map("archived_at") @db.Timestamptz(6)
+  /// Optimistic concurrency: every update must name the version it edited.
+  version        Int                  @default(1)
+  createdById    String?              @map("created_by_id") @db.Uuid
+  updatedById    String?              @map("updated_by_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  category       EventCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  city           City                 @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  venue          Venue?               @relation(fields: [venueId], references: [id], onDelete: Restrict)
+  cover          MediaFile?           @relation(fields: [coverMediaId], references: [id], onDelete: Restrict)
+  schedules      EventSchedule[]
+  media          EventMedia[]
+  tags           EventTagLink[]
+  statusHistory  EventStatusHistory[]
+  ticketTypes    TicketType[]
+
+  @@index([status, cityId, startsAt], map: "catalogue_events_status_city_start_idx")
+  @@index([categoryId], map: "catalogue_events_category_idx")
+  @@index([venueId], map: "catalogue_events_venue_idx")
+  @@map("catalogue_events")
+}
+
+/// Sessions within an event (EVT-03): each lies inside the event's start and end.
+model EventSchedule {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId     String         @map("event_id") @db.Uuid
+  title       String         @db.VarChar(160)
+  description String?        @db.VarChar(1000)
+  startsAt    DateTime       @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime       @map("ends_at") @db.Timestamptz(6)
+  sortOrder   Int            @default(0) @map("sort_order")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  event       CatalogueEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, startsAt], map: "event_schedules_event_idx")
+  @@map("event_schedules")
+}
+
+/// Gallery entries (EVT-09): an uploaded IMAGE, or a VIDEO link (YouTube/Vimeo; no video uploads in R1).
+model EventMedia {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId   String         @map("event_id") @db.Uuid
+  kind      String         @db.VarChar(10)
+  mediaId   String?        @map("media_id") @db.Uuid
+  videoUrl  String?        @map("video_url") @db.VarChar(500)
+  caption   String?        @db.VarChar(300)
+  sortOrder Int            @default(0) @map("sort_order")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  event     CatalogueEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  media     MediaFile?     @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, sortOrder], map: "event_media_event_idx")
+  @@index([mediaId], map: "event_media_media_idx")
+  @@map("event_media")
+}
+
+model EventTagLink {
+  eventId String         @map("event_id") @db.Uuid
+  tagId   String         @map("tag_id") @db.Uuid
+  event   CatalogueEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tag     EventTag       @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, tagId], map: "event_tag_links_pkey")
+  @@index([tagId], map: "event_tag_links_tag_idx")
+  @@map("event_tag_links")
+}
+
+model EventStatusHistory {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId    String         @map("event_id") @db.Uuid
+  fromStatus String?        @map("from_status") @db.VarChar(12)
+  toStatus   String         @map("to_status") @db.VarChar(12)
+  reason     String?        @db.VarChar(500)
+  actorId    String?        @map("actor_id") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  event      CatalogueEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt], map: "event_status_history_event_idx")
+  @@map("event_status_history")
+}
+
+/// Ticket configuration (EVT-06) and the pricing foundation: a base price in paise, INR only. Fees, GST
+/// and inventory holds come with booking (D11, D6).
+model TicketType {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId      String         @map("event_id") @db.Uuid
+  name         String         @db.VarChar(80)
+  /// GENERAL | VIP | EARLY_BIRD | GROUP | COMPLIMENTARY
+  kind         String         @db.VarChar(16)
+  description  String?        @db.VarChar(500)
+  priceMinor   BigInt         @map("price_minor")
+  currency     String         @default("INR") @db.Char(3)
+  capacity     Int
+  minPerOrder  Int            @default(1) @map("min_per_order")
+  maxPerOrder  Int            @default(10) @map("max_per_order")
+  salesStartAt DateTime?      @map("sales_start_at") @db.Timestamptz(6)
+  salesEndAt   DateTime?      @map("sales_end_at") @db.Timestamptz(6)
+  sortOrder    Int            @default(0) @map("sort_order")
+  isActive     Boolean        @default(true) @map("is_active")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  event        CatalogueEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, sortOrder], map: "ticket_types_event_idx")
+  @@map("ticket_types")
+}
+
+/// CMS pages (ADM-12). `kind` PAGE | POLICY | BLOG_POST: policies and blog posts share the page model.
+/// DRAFT → PUBLISHED ⇄ UNPUBLISHED; DRAFT or UNPUBLISHED → ARCHIVED (terminal). Same for the tables below.
+model CmsPage {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind           String     @db.VarChar(10)
+  slug           String     @db.VarChar(120)
+  title          String     @db.VarChar(160)
+  summary        String?    @db.VarChar(300)
+  body           String     @default("")
+  status         String     @default("DRAFT") @db.VarChar(12)
+  seoTitle       String?    @map("seo_title") @db.VarChar(70)
+  seoDescription String?    @map("seo_description") @db.VarChar(160)
+  coverMediaId   String?    @map("cover_media_id") @db.Uuid
+  publishedAt    DateTime?  @map("published_at") @db.Timestamptz(6)
+  version        Int        @default(1)
+  createdById    String?    @map("created_by_id") @db.Uuid
+  updatedById    String?    @map("updated_by_id") @db.Uuid
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  cover          MediaFile? @relation(fields: [coverMediaId], references: [id], onDelete: Restrict)
+
+  @@unique([kind, slug], map: "cms_pages_kind_slug_key")
+  @@index([kind, status, publishedAt], map: "cms_pages_kind_status_idx")
+  @@map("cms_pages")
+}
+
+model CmsBanner {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String    @db.VarChar(120)
+  subtitle    String?   @db.VarChar(200)
+  mediaId     String    @map("media_id") @db.Uuid
+  linkUrl     String?   @map("link_url") @db.VarChar(500)
+  /// HOME_HERO | HOME_SECONDARY
+  placement   String    @db.VarChar(20)
+  sortOrder   Int       @default(0) @map("sort_order")
+  status      String    @default("DRAFT") @db.VarChar(12)
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(6)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  version     Int       @default(1)
+  createdById String?   @map("created_by_id") @db.Uuid
+  updatedById String?   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  media       MediaFile @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@index([placement, status, sortOrder], map: "banners_placement_idx")
+  @@map("banners")
+}
+
+model CmsFaq {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  question    String    @db.VarChar(300)
+  answer      String    @db.VarChar(3000)
+  topic       String?   @db.VarChar(60)
+  sortOrder   Int       @default(0) @map("sort_order")
+  status      String    @default("DRAFT") @db.VarChar(12)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  version     Int       @default(1)
+  createdById String?   @map("created_by_id") @db.Uuid
+  updatedById String?   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, sortOrder], map: "faqs_status_idx")
+  @@map("faqs")
+}
+
+/// Real testimonials only (execution plan Phase 4): publishing requires the author's recorded consent.
+model CmsTestimonial {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authorName       String     @map("author_name") @db.VarChar(120)
+  authorTitle      String?    @map("author_title") @db.VarChar(120)
+  quote            String     @db.VarChar(1000)
+  mediaId          String?    @map("media_id") @db.Uuid
+  consentConfirmed Boolean    @default(false) @map("consent_confirmed")
+  sortOrder        Int        @default(0) @map("sort_order")
+  status           String     @default("DRAFT") @db.VarChar(12)
+  publishedAt      DateTime?  @map("published_at") @db.Timestamptz(6)
+  version          Int        @default(1)
+  createdById      String?    @map("created_by_id") @db.Uuid
+  updatedById      String?    @map("updated_by_id") @db.Uuid
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  media            MediaFile? @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@index([status, sortOrder], map: "testimonials_status_idx")
+  @@map("testimonials")
+}

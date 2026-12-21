@@ -76,4 +76,23 @@ export class AuditService {
       },
     });
   }
+
+  /** One record's history, newest first (for "audit history" panels; the full log needs audit.read). */
+  async listForTarget(targetType: string, targetId: string, limit = 100) {
+    const rows = await this.prisma.client.adminAuditLog.findMany({
+      where: { targetType, targetId, outcome: "SUCCESS" },
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      id: row.id.toString(),
+      occurredAt: row.occurredAt,
+      actorStaffId: row.actorStaffId,
+      action: row.action,
+      permissionKey: row.permissionKey,
+      before: row.before,
+      after: row.after,
+      reason: row.reason,
+    }));
+  }
 }

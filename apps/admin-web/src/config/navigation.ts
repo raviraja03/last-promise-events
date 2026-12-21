@@ -63,19 +63,14 @@ export const navigation: readonly NavGroup[] = [
     id: "events",
     label: "Event Management",
     icon: "calendar",
-    phase: 4,
+    phase: 5,
     items: [
       {
         label: "Events",
         href: "/events",
         permission: "events.read",
-        description: "Create, schedule and publish events.",
-      },
-      {
-        label: "Schedules",
-        href: "/events/schedules",
-        permission: "events.read",
-        description: "Dates, sessions and time zones for each event.",
+        description:
+          "Create, schedule, price and publish events. Schedules and media are edited on each event.",
       },
     ],
   },
@@ -83,19 +78,25 @@ export const navigation: readonly NavGroup[] = [
     id: "catalogue",
     label: "Catalogue",
     icon: "catalogue",
-    phase: 4,
+    phase: 5,
     items: [
       {
         label: "Cities and venues",
         href: "/catalogue/venues",
-        permission: "catalogue.venues.read",
+        permission: "catalogue.manage",
         description: "Cities, venues and their locations.",
       },
       {
         label: "Categories and tags",
         href: "/catalogue/taxonomy",
-        permission: "catalogue.taxonomy.read",
-        description: "Categories, tags and event formats.",
+        permission: "catalogue.manage",
+        description: "Categories, subcategories and tags.",
+      },
+      {
+        label: "Media library",
+        href: "/media",
+        permission: "media.upload",
+        description: "Uploaded images for events, banners and pages.",
       },
     ],
   },
@@ -239,13 +240,31 @@ export const navigation: readonly NavGroup[] = [
     id: "cms",
     label: "CMS",
     icon: "cms",
-    phase: 4,
+    phase: 5,
     items: [
       {
-        label: "Content",
-        href: "/cms",
+        label: "Pages, policies and blog",
+        href: "/cms/pages",
         permission: "cms.read",
-        description: "Pages, banners, FAQs, policies and blog posts.",
+        description: "Content pages, policies and blog posts with SEO settings.",
+      },
+      {
+        label: "Banners",
+        href: "/cms/banners",
+        permission: "cms.read",
+        description: "Home page banners and their display windows.",
+      },
+      {
+        label: "FAQs",
+        href: "/cms/faqs",
+        permission: "cms.read",
+        description: "Frequently asked questions, grouped by topic.",
+      },
+      {
+        label: "Testimonials",
+        href: "/cms/testimonials",
+        permission: "cms.read",
+        description: "Customer quotes, published only with recorded consent.",
       },
     ],
   },
@@ -346,10 +365,14 @@ export type Breadcrumb = { label: string; href?: string };
 
 /** Dashboard › Group › Item. The last crumb has no link (it is the current page). */
 export function breadcrumbsFor(pathname: string, groups: readonly NavGroup[] = navigation): Breadcrumb[] {
-  const match = findNavItem(pathname, groups);
+  // A page below a listed section (e.g. /events/123) shows its section, linked, as the last crumb.
+  const exact = findNavItem(pathname, groups);
+  const ancestor = exact ? null : activeHrefFor(pathname, groups);
+  const match = exact ?? (ancestor && ancestor !== "/" ? findNavItem(ancestor, groups) : null);
   if (!match || match.item.href === "/") return [{ label: "Dashboard" }];
   const crumbs: Breadcrumb[] = [{ label: "Dashboard", href: "/" }, { label: match.group.label }];
-  if (match.group.items.length > 1 || match.item.label !== match.group.label) {
+  if (!exact) crumbs.push({ label: match.item.label, href: match.item.href });
+  else if (match.group.items.length > 1 || match.item.label !== match.group.label) {
     crumbs.push({ label: match.item.label });
   }
   return crumbs;

@@ -8,7 +8,12 @@ import { fileURLToPath } from "node:url";
 
 import type { Type } from "@nestjs/common";
 
-import { IS_PUBLIC, IS_SELF_SERVICE, REQUIRED_PERMISSIONS } from "../src/common/auth/index.js";
+import {
+  ANY_OF_PERMISSIONS,
+  IS_PUBLIC,
+  IS_SELF_SERVICE,
+  REQUIRED_PERMISSIONS,
+} from "../src/common/auth/index.js";
 import { DOMAIN_MODULES } from "../src/modules/index.js";
 import { isRegisteredPermission } from "../src/modules/rbac/index.js";
 import { ProbeController } from "./fixtures/probe.module.js";
@@ -35,7 +40,7 @@ function importsOf(file: string): string[] {
 
 const toPosix = (path: string) => path.split(sep).join("/");
 
-/** Routes of a controller that have none of @Public(), @SelfService() or @RequirePermission(). */
+/** Routes of a controller that have none of @Public(), @SelfService(), @RequirePermission() or @RequireAnyPermission(). */
 function unguardedRoutes(controller: Type): string[] {
   const classPublic = Reflect.getMetadata(IS_PUBLIC, controller) === true;
   const classPermissions = Reflect.getMetadata(REQUIRED_PERMISSIONS, controller) as string[] | undefined;
@@ -51,7 +56,8 @@ function unguardedRoutes(controller: Type): string[] {
         Reflect.getMetadata(IS_SELF_SERVICE, handler) === true;
       const permissions =
         (Reflect.getMetadata(REQUIRED_PERMISSIONS, handler) as string[] | undefined) ?? classPermissions;
-      return !isPublic && !(permissions && permissions.length > 0);
+      const anyOf = Reflect.getMetadata(ANY_OF_PERMISSIONS, handler) as string[] | undefined;
+      return !isPublic && !(permissions && permissions.length > 0) && !(anyOf && anyOf.length > 0);
     })
     .map((name) => `${controller.name}.${name}`);
 }
@@ -126,14 +132,32 @@ describe("architecture (ADR-004)", () => {
       const prototype = controller.prototype as Record<string, unknown>;
       return Object.getOwnPropertyNames(prototype)
         .filter((name) => name !== "constructor" && typeof prototype[name] === "function")
-        .flatMap(
-          (name) =>
-            (Reflect.getMetadata(REQUIRED_PERMISSIONS, prototype[name] as object) as string[] | undefined) ??
-            [],
-        )
+        .flatMap((name) => [
+          ...((Reflect.getMetadata(REQUIRED_PERMISSIONS, prototype[name] as object) as
+            string[] | undefined) ?? []),
+          ...((Reflect.getMetadata(ANY_OF_PERMISSIONS, prototype[name] as object) as string[] | undefined) ??
+            []),
+        ])
         .filter((key) => !isRegisteredPermission(key))
         .map((key) => `${controller.name}: ${key}`);
     });
     assert.deepEqual(unknown, []);
+  });
+
+  it("no route combines @RequirePermission() with @RequireAnyPermission() (the guard would ignore the any-of)", () => {
+    const mixed = controllers.flatMap((controller) => {
+      const prototype = controller.prototype as Record<string, unknown>;
+      return Object.getOwnPropertyNames(prototype)
+        .filter((name) => name !== "constructor" && typeof prototype[name] === "function")
+        .filter((name) => {
+          const handler = prototype[name] as object;
+          return (
+            Reflect.getMetadata(REQUIRED_PERMISSIONS, handler) !== undefined &&
+            Reflect.getMetadata(ANY_OF_PERMISSIONS, handler) !== undefined
+          );
+        })
+        .map((name) => `${controller.name}.${name}`);
+    });
+    assert.deepEqual(mixed, []);
   });
 });

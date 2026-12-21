@@ -2,7 +2,7 @@
 
 NestJS 12 modular monolith (ADR-004) for Release 1. It serves the versioned JSON API at `/api/v1` for the admin web app, the customer website (through its BFF) and the mobile app.
 
-**Status:** foundation (D21) plus **staff authentication and RBAC** (founder "Phase 4", D22). It has not been deployed. The website's existing Next.js API routes are unchanged and remain the live API.
+**Status:** foundation (D21), **staff authentication and RBAC** (founder "Phase 4", D22) and the **event catalogue and CMS** (founder "Phase 5", D23). It has not been deployed. The website's existing Next.js API routes are unchanged and remain the live API.
 
 **Built for staff:**
 
@@ -10,6 +10,14 @@ NestJS 12 modular monolith (ADR-004) for Release 1. It serves the versioned JSON
 - rotating sessions
 - invitations and password reset (to a development email outbox)
 - roles, grants, overrides, scopes and the append-only audit log
+
+**Built for the catalogue (no booking or payment yet):**
+
+- cities, categories, tags, venues and a media library (images verified from their bytes)
+- events with schedule, gallery, ticket types (base prices) and a review and publish workflow with status history
+- CMS pages, policies, blog posts, banners, FAQs and testimonials
+- a read-only public API for published content
+- media is stored on local disk in development (`MEDIA_LOCAL_DIR`). Production refuses to start until an S3 driver exists (RISK-T16).
 
 **Requirements and setup:**
 
@@ -46,13 +54,14 @@ Swagger UI: `http://127.0.0.1:4000/api/v1/docs` (off in production unless `SWAGG
 - **Config:** zod-validated environment (`src/config`). The process refuses to start on errors, and messages never contain values.
 - **Pipeline:** `/api/v1` URI versioning; success and error envelopes; Standard Schema (zod) validation → `422 VALIDATION_FAILED` with `fields`; JSON-only bodies with a size limit.
 - **Security:** Helmet (strict CSP for JSON), CORS allow-list (off by default), rate limiting (`429` + `Retry-After`), no proxy trust by default.
-- **Auth:** global `AuthGuard` + deny-by-default `PermissionGuard`, with `@Public()` / `@RequirePermission()`.
+- **Auth:** global `AuthGuard` + deny-by-default `PermissionGuard`, with `@Public()` / `@RequirePermission()` / `@RequireAnyPermission()` (read-only reference data).
+- **Catalogue and CMS (D23):** `catalogue` (cities, categories, tags, venues), `media` (raw image upload with byte sniffing, `ObjectStorage` port with a local development driver), `events` (events, schedule, gallery, ticket types, review and publish workflow, status history) and `cms` (pages, policies, blog posts, banners, FAQs, testimonials), plus a read-only public API. Reference: `docs/architecture/CATALOGUE_CMS_API.md`.
 - **Observability:** pino JSON logs with correlation IDs (`X-Request-Id`).
-- **Database:** Prisma client generated from the shared schema. The staff tables are an additive section and migration (D22) that the database owner applies; the API itself never migrates. Lazy connection.
+- **Database:** Prisma client generated from the shared schema. The staff (D22) and catalogue and CMS (D23) tables are additive sections, each with a migration that the database owner applies; the API itself never migrates. Lazy connection.
 - **Probes:** `/api/v1/health/live` and `/api/v1/health/ready` (`503` when the database is unavailable).
 - **Shutdown:** graceful shutdown with a timeout.
 - **Modules:** 19 domain module boundaries in `src/modules`. Architecture tests enforce index-only imports and an access policy on every route.
 
 ## Ownership
 
-This app belongs to the Admin/API track (`docs/architecture/OWNERSHIP_AND_CLEANUP_AUDIT.md` §5). It must not change the website (repository root) or `apps/mobile`. The root Prisma schema is read, never written, until database ownership (P1-C5) is decided.
+This app belongs to the Admin/API track (`docs/architecture/OWNERSHIP_AND_CLEANUP_AUDIT.md` §5). It must not change the website (repository root) or `apps/mobile`. Until database ownership (P1-C5) is decided, the root Prisma schema changes only by additive, founder-approved sections (D22, D23); the API never runs migrations.

@@ -19,6 +19,8 @@ export type ApiResult<T> = ApiSuccess<T> | ApiFailure;
 export type ApiCallOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT";
   body?: unknown;
+  /** A binary body (media upload) sent as-is with its content type, instead of JSON. */
+  raw?: { bytes: Uint8Array; contentType: string };
   token?: string;
   /** The staff member's IP as admin-web's reverse proxy reported it (for throttling and audit). */
   clientIp?: string;
@@ -45,7 +47,8 @@ export async function callStaffApi<T>(
       message: "The admin API is not configured (ADMIN_API_BASE_URL).",
     };
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.raw) headers["Content-Type"] = options.raw.contentType;
+  else if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   if (options.clientIp) headers["X-Forwarded-For"] = options.clientIp;
   if (options.userAgent) headers["User-Agent"] = options.userAgent.slice(0, 255);
@@ -53,9 +56,13 @@ export async function callStaffApi<T>(
   let response: Response;
   try {
     response = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/v1${path}`, {
-      method: options.method ?? (options.body === undefined ? "GET" : "POST"),
+      method: options.method ?? (options.body === undefined && !options.raw ? "GET" : "POST"),
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.raw
+        ? new Blob([options.raw.bytes as Uint8Array<ArrayBuffer>])
+        : options.body === undefined
+          ? undefined
+          : JSON.stringify(options.body),
       cache: "no-store",
       signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
     });

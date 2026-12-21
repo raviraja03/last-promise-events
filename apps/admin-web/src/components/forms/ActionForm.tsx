@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef } from "react";
 
 import { Alert, Button, type ButtonProps } from "@/components/ui";
 import type { FormState } from "@/lib/forms";
@@ -35,12 +35,14 @@ export function ActionForm({
   submitLabel: string;
   pendingLabel?: string;
   variant?: ButtonProps["variant"];
-  layout?: "stacked" | "inline";
+  layout?: "stacked" | "inline" | "grid";
   hideOnDone?: boolean;
   confirmMessage?: string;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const formRef = useRef<HTMLFormElement>(null);
+  // A page can hold several forms with the same field names (one edit form per row), so IDs are per form.
+  const formId = useId().replace(/[^\w-]/g, "");
   useEffect(() => {
     if (state.done) formRef.current?.reset();
   }, [state]);
@@ -62,7 +64,7 @@ export function ActionForm({
     <form
       ref={formRef}
       action={formAction}
-      className={layout === "inline" ? `${styles.form} ${styles.inline}` : styles.form}
+      className={layout === "stacked" ? styles.form : `${styles.form} ${styles[layout]}`}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -76,7 +78,7 @@ export function ActionForm({
         if (input.type === "hidden") {
           return <input key={input.name} type="hidden" name={input.name} value={input.defaultValue ?? ""} />;
         }
-        const id = `field-${input.name}`;
+        const id = `field-${input.name}-${formId}`;
         const error = state.fieldErrors?.[input.name]?.[0];
         const describedBy =
           [error ? `${id}-error` : null, input.hint ? `${id}-hint` : null].filter(Boolean).join(" ") ||
@@ -85,17 +87,20 @@ export function ActionForm({
           id,
           name: input.name,
           required: input.required,
-          defaultValue: input.defaultValue,
+          defaultValue: input.multiple ? input.defaultValues : input.defaultValue,
           "aria-invalid": error ? true : undefined,
           "aria-describedby": describedBy,
         } as const;
         return (
-          <div key={input.name} className={styles.field}>
+          <div
+            key={input.name}
+            className={input.type === "textarea" ? `${styles.field} ${styles.wide}` : styles.field}
+          >
             <label htmlFor={id} className={styles.label}>
               {input.label}
             </label>
             {input.type === "select" ? (
-              <select {...common} className={styles.select}>
+              <select {...common} multiple={input.multiple} className={styles.select}>
                 {input.options?.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -108,6 +113,18 @@ export function ActionForm({
                 className={styles.textarea}
                 maxLength={input.maxLength ?? 500}
                 placeholder={input.placeholder}
+                rows={input.rows}
+              />
+            ) : input.type === "file" ? (
+              <input
+                id={id}
+                name={input.name}
+                type="file"
+                required={input.required}
+                accept={input.accept}
+                className={styles.input}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={describedBy}
               />
             ) : (
               <input

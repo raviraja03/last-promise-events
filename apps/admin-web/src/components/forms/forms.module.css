@@ -96,3 +96,24 @@
   background: var(--color-bg);
   border-radius: var(--radius-sm);
 }
+
+/* Two columns on wide screens for long editors; text areas span both. */
+.grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid > :not(.field),
+  .grid > .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.select[multiple] {
+  min-height: 120px;
+  padding: var(--space-2);
+}

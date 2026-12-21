@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { ConfigValidationError, loadConfig } from "../src/config/index.js";
 
-const PRODUCTION_READY_EXCEPT_EMAIL = {
+const PRODUCTION_READY_EXCEPT_PROVIDERS = {
   NODE_ENV: "production",
   DATABASE_URL: "postgresql://u@db/x",
   STAFF_AUTH_SECRET: "s".repeat(48),
@@ -40,17 +40,19 @@ describe("configuration", () => {
     assert.equal(config.logLevel, "info");
   });
 
-  it("refuses to start in production without the database, staff secrets, https admin URL and an email provider", () => {
+  it("refuses to start in production without the database, staff secrets, https admin URL, email provider and S3 storage", () => {
     assert.deepEqual(problemsOf({ NODE_ENV: "production" }), [
       "STAFF_AUTH_SECRET: is required in production",
       "STAFF_MFA_ENCRYPTION_KEY: is required in production",
       "EMAIL_TRANSPORT: dev-outbox is refused in production; configure an email provider first (D7)",
+      "MEDIA_STORAGE: local storage is refused in production; configure S3 storage first (D15)",
       "ADMIN_WEB_BASE_URL: must use https:// in production",
       "DATABASE_URL: is required in production",
     ]);
-    // Until an email provider exists (D7) there is no valid production configuration at all.
-    assert.deepEqual(problemsOf(PRODUCTION_READY_EXCEPT_EMAIL), [
+    // Until an email provider (D7) and S3 storage (D15) exist there is no valid production configuration.
+    assert.deepEqual(problemsOf(PRODUCTION_READY_EXCEPT_PROVIDERS), [
       "EMAIL_TRANSPORT: dev-outbox is refused in production; configure an email provider first (D7)",
+      "MEDIA_STORAGE: local storage is refused in production; configure S3 storage first (D15)",
     ]);
   });
 
@@ -98,11 +100,18 @@ describe("configuration", () => {
     assert.equal(problemsOf({ CORS_ALLOWED_ORIGINS: "https://a.example.com/path" }).length, 1);
     assert.deepEqual(
       problemsOf({
-        ...PRODUCTION_READY_EXCEPT_EMAIL,
+        ...PRODUCTION_READY_EXCEPT_PROVIDERS,
         CORS_ALLOWED_ORIGINS: "http://admin.example.com",
-      }).filter((problem) => !problem.startsWith("EMAIL_TRANSPORT")),
+      }).filter((problem) => !/^(EMAIL_TRANSPORT|MEDIA_STORAGE)/.test(problem)),
       ["CORS_ALLOWED_ORIGINS: must use https:// origins in production"],
     );
+  });
+
+  it("configures media storage (local driver outside production only)", () => {
+    const config = loadConfig({});
+    assert.deepEqual(config.media, { storage: "local", localDir: ".media-local", maxBytes: 5 * 1024 * 1024 });
+    assert.equal(problemsOf({ MEDIA_MAX_BYTES: "100" }).length, 1);
+    assert.equal(problemsOf({ MEDIA_STORAGE: "s3" }).length, 1);
   });
 
   it("validates numeric and size limits", () => {

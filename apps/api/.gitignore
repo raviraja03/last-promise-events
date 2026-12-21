@@ -13,3 +13,6 @@
 # Local env files: never commit secrets
 .env*
 !.env.example
+
+# Local media driver files (development only)
+/.media-local/

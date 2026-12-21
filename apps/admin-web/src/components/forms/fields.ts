@@ -2,7 +2,13 @@
 export type FormField = {
   name: string;
   label: string;
-  type?: "text" | "email" | "password" | "select" | "textarea" | "hidden" | "datetime-local";
+  type?: "text" | "email" | "password" | "select" | "textarea" | "hidden" | "datetime-local" | "url" | "file";
+  /** A multi-select; pre-selected values come from `defaultValues`. */
+  multiple?: boolean;
+  defaultValues?: readonly string[];
+  /** For `file`: the accepted types, e.g. "image/jpeg,image/png". */
+  accept?: string;
+  rows?: number;
   autoComplete?: string;
   inputMode?: "numeric" | "text" | "email";
   options?: readonly { value: string; label: string }[];

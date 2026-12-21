@@ -1,6 +1,13 @@
 export { ApiException, type ApiExceptionOptions } from "./api-exception.js";
 export { ApiExceptionFilter, mapException } from "./api-exception.filter.js";
 export {
+  alreadyExists,
+  invalidFields,
+  invalidTransition,
+  isUniqueViolation,
+  staleVersion,
+} from "./domain-errors.js";
+export {
   type ApiErrorDetail,
   type ApiErrorEnvelope,
   type ApiMeta,

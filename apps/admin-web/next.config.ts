@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
   turbopack: { root: workspaceRoot },
   // Shared packages ship TypeScript source (packages/README.md).
   transpilePackages: ["@lp/api-client", "@lp/contracts", "@lp/utils"],
+  experimental: {
+    // Media uploads pass through a Server Action to apps/api, whose own limit (MEDIA_MAX_BYTES, default
+    // 5 MiB) is the authority. This allows that plus multipart overhead; the API refuses anything larger.
+    serverActions: { bodySizeLimit: "6mb" },
+  },
   async headers() {
     return [
       { source: "/:path*", headers: baseHeaders },

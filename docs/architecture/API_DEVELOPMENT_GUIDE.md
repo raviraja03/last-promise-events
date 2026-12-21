@@ -11,9 +11,10 @@ This guide is the contract for everyone who adds code to `apps/api`. It turns TR
 | Area | State |
 |---|---|
 | Runtime | NestJS 12.7 on Express 5, Node ≥ 24.7 (built-in Argon2id), TypeScript compiled by `tsc` to ESM (`module: nodenext`). No Nest CLI, no Jest. |
-| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac` and `audit` have routes; the other 14 are empty boundaries. |
+| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac`, `audit`, `catalogue`, `events`, `media` and `cms` have routes; the other 10 are empty boundaries. |
 | Auth | **Staff authentication and RBAC are built (D22).** Sign-in, MFA, sessions, invitations, roles, overrides, scopes and audit (§8). Customer sign-in is not ported yet (D8). |
-| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables are an additive section with one migration (D22), applied by the database owner, **never by the API**. |
+| Catalogue and CMS | **Built (D23).** Cities, categories, tags, venues, media library, events with schedule, gallery, ticket types and a review and publish workflow, CMS pages, banners, FAQs and testimonials, and a read-only public API. Reference: `CATALOGUE_CMS_API.md`. No booking or payment yet. |
+| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables (D22) and the catalogue and CMS tables (D23) are additive sections, each with one migration, applied by the database owner, **never by the API**. |
 | Website API | The existing Next.js routes (`/api/*`, legacy `/api/v1/*`) are **unchanged and still serve production traffic** (§16). |
 
 ## 2. Running it
@@ -206,6 +207,7 @@ Unknown parameters are dropped by the schema. Never pass client input into `orde
 - `@Public()`: no authentication.
 - `@SelfService()`: any signed-in staff member, acting on themselves only.
 - `@RequirePermission("rbac.users.read", …)`: the caller must hold **every** listed key, at some scope.
+- `@RequireAnyPermission("events.read", "catalogue.manage")`: the caller must hold **at least one** of two or more keys (D23.8). Use it only for reads of shared reference data; every write names exactly one permission. A route may not combine it with `@RequirePermission()` (architecture test).
 
 A route with no policy is refused with `403` and logged. `test/architecture.test.ts` fails when a route has no policy or names a key missing from the registry (`src/modules/rbac/permission-registry.ts`). A `403` to a signed-in caller is written to the audit log.
 
@@ -221,6 +223,14 @@ Scopes are `GLOBAL`, `DEPARTMENT`, `CITY`, `EVENT` (from `staff_access_scopes`),
 
 - **Single resources:** call `AuthzService.assertScope(principal, key, resource)` after loading the resource. Out of scope gives `404` (existence is not revealed); an explicit deny gives `403`.
 - **Lists:** call `AuthzService.scopeFilter(principal, key)` and apply it **in the database query**.
+- **Creating into a scope:** when the caller names the scope themselves (for example an event's city), refuse an out-of-scope value with `403` and detail `OUT_OF_SCOPE`. Do not answer `404`, because the caller chose the city (D23.6).
+
+**Content workflows** (events and CMS, D23):
+
+- Rows that staff edit concurrently carry a `version`. Writes send the version they edited and update with `WHERE id = … AND version = …`. A miss returns `409 CONFLICT` with detail `STALE_VERSION` (`staleVersion()` in `common/http`).
+- Lifecycle steps are separate `POST …/<action>` routes with `@HttpCode(200)`, each with its own permission. A step from the wrong state returns `409` with detail `INVALID_TRANSITION`.
+- Editing live content also needs the publish permission.
+- Field-level business-rule failures use `invalidFields({ field: message })`, so admin-web can show them next to the input.
 
 **Access administration rules** (enforced in `users` and `rbac` services, tested in `test/staff-security.test.ts`):
 
@@ -255,6 +265,8 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 - The in-memory store is per process. Redis-backed storage arrives with the worker, before more than one API process runs.
 - **Client IP:** `TRUST_PROXY` defaults to `false`. Behind nginx on the same host set `loopback`; `true` is refused, because it would let clients spoof `X-Forwarded-For` (the RISK-S04 lesson).
 - JSON body limit: `BODY_LIMIT` (default `100kb`; over it is `413`).
+- Only JSON bodies are accepted, except for one route: `POST /api/v1/admin/media` takes the **raw image bytes** (`image/jpeg`, `image/png`, `image/webp` or `application/octet-stream`), up to `MEDIA_MAX_BYTES`. The service then reads the real type and dimensions from the bytes (`media/image-sniff.ts`). Add any new raw-body route to that exemption in `app.setup.ts` explicitly, never by widening the content-type rule.
+- **Object storage:** modules store files through the `ObjectStorage` port (`OBJECT_STORAGE`, `src/infrastructure/storage/`), never the file system directly. The local-disk driver is for development; production refuses to start with `MEDIA_STORAGE=local` (D15, RISK-T16).
 
 ## 11. Security headers and CORS
 
@@ -307,7 +319,10 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 | Step-up re-authentication, CSRF token in admin-web | D22.12–13, RISK-S13: with the first financial actions. |
 | Concurrency tests on real PostgreSQL | CI (Milestone 1.9), RISK-T14. |
 | Redis (rate-limit store, queues) | With `apps/worker` (Milestone 1.5). |
-| Idempotency store | With bookings and payments (Phase 5). |
+| Idempotency store | With bookings and payments. |
+| S3 storage driver | RISK-T16: needed before the first API deployment that serves media. |
+| Full-text event search | RISK-SC02: `contains` today (D23.10). |
+| Validate CITY and EVENT scope IDs on assignment | RISK-S15. |
 | CI | Milestone 1.9. `npm run verify` already includes the API. |
 | Deployment (systemd unit, nginx `api.` host) | Milestone 1.8 templates; deployment needs separate approval. |
 
@@ -315,7 +330,7 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 
 1. Put it in the owning module; touch other modules only through their `index.ts`.
 2. Choose the path by audience (`public`, `me`, `admin`, `webhooks`), `version: "1"`.
-3. Add `@Public()` or `@RequirePermission(...)`.
+3. Add `@Public()`, `@RequirePermission(...)` or, for shared read-only reference data, `@RequireAnyPermission(...)`.
 4. Declare zod schemas for every body, query and param; use the list helpers for lists.
 5. Return data (or `ApiResult` for `meta`); throw `ApiException` with a documented code.
 6. Document the response with `@ApiOkResponse({ standardSchema: … })`, plus `@ApiTags` and `@ApiOperation`.

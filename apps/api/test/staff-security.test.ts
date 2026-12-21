@@ -3,6 +3,7 @@ import { after, before, describe, it } from "node:test";
 
 import { BootstrapRefused, createFirstSuperAdmin } from "../src/cli/super-admin.js";
 import { PrismaService } from "../src/infrastructure/prisma/index.js";
+import { PERMISSION_KEYS } from "../src/modules/rbac/index.js";
 import { StaffAdminService } from "../src/modules/users/index.js";
 import { type RunningApp, startApp } from "./helpers.js";
 import { startTestDatabase, type TestDatabase } from "./support/database.js";
@@ -131,7 +132,7 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
       roles.filter((role) => role.isSuperAdmin).map((role) => role.key),
       ["super_admin"],
     );
-    assert.equal(await prisma.client.rbacPermission.count(), 12);
+    assert.equal(await prisma.client.rbacPermission.count(), PERMISSION_KEYS.length);
   });
 
   it("refuses unauthenticated and forged access (deny by default)", async () => {
@@ -189,7 +190,7 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
     assert.equal(session.status, 200);
     assert.equal(session.body.data.isSuperAdmin, true);
     assert.equal(session.body.data.staff.mfaEnabled, true);
-    assert.equal((session.body.data.permissions as string[]).length, 12);
+    assert.equal((session.body.data.permissions as string[]).length, PERMISSION_KEYS.length);
     sa1.id = session.body.data.staff.id as string;
   });
 

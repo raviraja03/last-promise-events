@@ -64,6 +64,21 @@ Actions appear only with the matching permission. Every action is a Server Actio
 
 `next` redirect targets are validated (`src/lib/auth/redirect.ts`), so sign-in cannot be used as an open redirect.
 
+## Event catalogue and CMS (Phase 5, D23)
+
+- `/events` and `/events/[id]`: event list with filters, create, and one editor page. The editor covers details, venue and dates (entered in the event's own time zone), capacity, cover image, tags, SEO, ticket types (prices in rupees, sent in paise), schedule, gallery (library images or YouTube and Vimeo links), the publishing checklist and workflow buttons, duplication, and status and audit history.
+- `/catalogue/venues` and `/catalogue/taxonomy`: cities and venues; categories, subcategories and tags.
+- `/media`: the media library, uploads and alt text. Uploads go through a Server Action to the API, which checks the real type from the bytes. `serverActions.bodySizeLimit` is 6 MB for that.
+- `/cms/pages`, `/cms/banners`, `/cms/faqs`, `/cms/testimonials`, each with a detail page that has the publishing workflow and audit history.
+
+How the screens behave:
+
+- Forms send the `version` they were rendered with, so a stale save is refused with a "reload" message instead of overwriting someone else's change.
+- Buttons appear only with the matching permission. Live content is editable only with the publish permission too.
+- Images are shown through `/media/<id>/file`, a session-checked route that fetches them from the API, so the CSP keeps `img-src 'self'`.
+
+API reference: `docs/architecture/CATALOGUE_CMS_API.md`.
+
 ## Navigation and permissions
 
 `src/config/navigation.ts` is the single source for the sidebar, breadcrumbs and section routes. It has 16 groups, as specified, and each item names its permission key (ADR-007 format `<module>.<resource?>.<action>`, PRD actions).
@@ -95,6 +110,12 @@ src/
     (admin)/access/…, (admin)/account/security/   staff and access management, own account
     actions/auth.ts         Server Actions: sign in, MFA, password, invitation, development session, sign out
     actions/access.ts       Server Actions: staff, role, override, scope, session and department changes
+    (admin)/events/[id]/    event list and editor: details, SEO, cover, tags, tickets, schedule, gallery, workflow, history
+    (admin)/catalogue/…     cities and venues; categories and tags
+    (admin)/media/          media library and upload
+    (admin)/cms/[collection]/[id]/   pages, banners, FAQs and testimonials with publish workflow
+    media/[id]/file/        session-checked image route (keeps the CSP at img-src 'self')
+    actions/catalogue.ts, events.ts, cms.ts   Server Actions for Phase 5 (thin calls; the API enforces every rule)
   components/
     layout/                 AdminShell (sidebar/drawer), Breadcrumbs, UserMenu, NotificationsMenu
     ui/                     Button, Card, PageHeader, Badge, Alert, Empty/Error/AccessDenied/Loading states
@@ -103,6 +124,9 @@ src/
     env.ts, server-env.ts   environment schema and cached access
     auth/                   session DAL, providers, cookie names, signed dev token, redirect guard
     api/admin-api.ts        server-only client on @lp/api-client (TRD error envelope)
+    api/mutate.ts           shared Server Action plumbing: FormReader (form text → API JSON), mutate()
+    catalogue-format.ts     event-time-zone conversion and rupee/paise helpers (pure, unit-tested)
+    cms-collections.ts      CMS collection form definitions
 tests/                      node:test unit tests (Node type stripping)
 ```
 

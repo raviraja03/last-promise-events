@@ -8,6 +8,8 @@ This is the reference for the booking, seat-hold and payment routes added in Pha
 
 **Since Phase 8 (D26):** a confirmed booking issues one ticket per seat in the same transaction, and buyers fetch them with `GET /public/bookings/{reference}/tickets`. Cancelling a free booking cancels its tickets, and is refused once one has been used. The staff booking detail lists the tickets. See `TICKETING_CHECKIN_API.md`.
 
+**Since Phase 9 (D27):** confirming a booking e-mails the buyer a confirmation, the tickets (one QR code per ticket attached) and, when paid, a payment receipt; cancelling e-mails a cancellation. The messages are queued in the booking's transaction. A new reconciliation issue alerts `NOTIFICATION_OPS_EMAIL`. Buyers can raise a support request from their booking link. See `NOTIFICATIONS_SUPPORT_API.md`.
+
 ## 1. The flow
 
 1. **Book.** The buyer (on the website) or a staff member (on the buyer's behalf) sends the event, the buyer's name, e-mail and phone, and the tickets wanted. The API checks the event and ticket types, prices the lines from the database, and **holds the seats** for `BOOKING_HOLD_MINUTES` (10 by default). The booking is `PENDING_PAYMENT`. A booking with nothing to pay (complimentary tickets) is `CONFIRMED` at once.

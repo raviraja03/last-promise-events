@@ -2,8 +2,10 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import type { RequestContext } from "../../common/auth/index.js";
 import { ApiException, ErrorCode, isUniqueViolation } from "../../common/http/index.js";
+import { APP_CONFIG, type AppConfig } from "../../config/index.js";
 import { type Prisma, PrismaService, type PrismaTx } from "../../infrastructure/prisma/index.js";
 import { AuditService } from "../audit/index.js";
+import { NotificationsService } from "../notifications/index.js";
 import { type CaptureResult, PaymentOutcomes } from "./payment-outcomes.js";
 import {
   type CheckoutDetails,
@@ -96,17 +98,23 @@ export class PaymentsService {
   private readonly provider: PaymentProvider;
   private readonly outcomes: PaymentOutcomes;
   private readonly audit: AuditService;
+  private readonly notifications: NotificationsService;
+  private readonly adminWebBaseUrl: string;
 
   constructor(
     prisma: PrismaService,
     @Inject(PAYMENT_PROVIDER) provider: PaymentProvider,
     outcomes: PaymentOutcomes,
     audit: AuditService,
+    notifications: NotificationsService,
+    @Inject(APP_CONFIG) config: AppConfig,
   ) {
     this.prisma = prisma;
     this.provider = provider;
     this.outcomes = outcomes;
     this.audit = audit;
+    this.notifications = notifications;
+    this.adminWebBaseUrl = config.adminWebBaseUrl;
   }
 
   get providerName(): string {
@@ -466,5 +474,23 @@ export class PaymentsService {
       },
       tx,
     );
+    // Operational alert (D27): to NOTIFICATION_OPS_EMAIL when set. No amounts or buyer details.
+    const ops = this.notifications.opsEmail;
+    if (ops) {
+      await this.notifications.notify(
+        {
+          templateKey: "ops.reconciliation_issue",
+          to: { EMAIL: ops },
+          variables: {
+            kind: row.kind,
+            reference: row.orderReference ?? "",
+            link: `${this.adminWebBaseUrl}/payments/reconciliation`,
+          },
+          dedupeKey: `ops.reconciliation_issue:${row.id}`,
+          source: { type: "reconciliation_issue", id: row.id },
+        },
+        tx,
+      );
+    }
   }
 }

@@ -117,3 +117,8 @@
   min-height: 120px;
   padding: var(--space-2);
 }
+
+/* Multi-line results (for example a template preview) keep their line breaks. */
+.message {
+  white-space: pre-line;
+}

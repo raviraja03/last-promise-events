@@ -48,7 +48,7 @@ export function ActionForm({
   }, [state]);
   const message = state.message ? (
     <Alert tone={state.tone === "success" ? "info" : (state.tone ?? "danger")}>
-      {state.message}
+      <span className={styles.message}>{state.message}</span>
       {state.continueHref ? (
         <>
           {" "}

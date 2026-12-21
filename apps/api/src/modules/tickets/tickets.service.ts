@@ -106,18 +106,24 @@ export class TicketsService {
 
   // ─── Called by bookings, inside their transaction ────────────────────────────────────────────────
 
-  /** Issues one ticket per seat. Idempotent: an order that already has tickets gets none more. */
-  async issueForOrder(tx: PrismaTx, input: IssueInput): Promise<number> {
-    if ((await tx.ticket.count({ where: { orderId: input.orderId } })) > 0) return 0;
+  /**
+   * Issues one ticket per seat and returns them (for the ticket-delivery email). Idempotent: an order
+   * that already has tickets gets none more, and the result is then empty.
+   */
+  async issueForOrder(tx: PrismaTx, input: IssueInput): Promise<{ id: string; number: string }[]> {
+    if ((await tx.ticket.count({ where: { orderId: input.orderId } })) > 0) return [];
+    const issued: { id: string; number: string }[] = [];
     let seat = 0;
     for (const item of input.items) {
       for (let n = 0; n < item.quantity; n += 1) {
         seat += 1;
         const id = randomUUID();
+        const number = ticketNumber(input.reference, seat);
+        issued.push({ id, number });
         await tx.ticket.create({
           data: {
             id,
-            number: ticketNumber(input.reference, seat),
+            number,
             orderId: input.orderId,
             orderReference: input.reference,
             eventId: input.eventId,
@@ -130,7 +136,7 @@ export class TicketsService {
         });
       }
     }
-    return seat;
+    return issued;
   }
 
   /**

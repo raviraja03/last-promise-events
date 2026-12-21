@@ -10,7 +10,13 @@ import { AUTHENTICATOR, type Authenticator } from "../src/modules/auth/index.js"
 import { ProbeModule } from "./fixtures/probe.module.js";
 
 export function testConfig(env: Record<string, string> = {}): AppConfig {
-  return loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", ...env });
+  // The notification poller is off in tests: they call NotificationDispatcher.runDue() themselves.
+  return loadConfig({
+    NODE_ENV: "test",
+    LOG_LEVEL: "silent",
+    NOTIFICATION_POLL_INTERVAL_SECONDS: "0",
+    ...env,
+  });
 }
 
 export interface RunningApp {

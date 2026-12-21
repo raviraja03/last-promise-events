@@ -6,7 +6,7 @@ Until it is approved, the nine role templates other than Super Admin have **no g
 
 ## Scope of this draft
 
-- It covers the permissions that exist today: the 12 staff, role and audit keys (Phase 4), the 11 event catalogue, ticket configuration, media and CMS keys (Phase 5, D23), the 16 enquiry, CRM, proposal and operations keys (Phase 6, D24), the 5 bookings and payments keys (Phase 7, D25), and the 6 tickets and check-in keys (Phase 8, D26).
+- It covers the permissions that exist today: the 12 staff, role and audit keys (Phase 4), the 11 event catalogue, ticket configuration, media and CMS keys (Phase 5, D23), the 16 enquiry, CRM, proposal and operations keys (Phase 6, D24), the 5 bookings and payments keys (Phase 7, D25), the 6 tickets and check-in keys (Phase 8, D26), and the 9 notifications and support keys (Phase 9, D27).
 - Other domain permissions are added with their modules in later phases, each with its own approval. These include bookings, payments, refunds and check-in.
 - **No financial limits are proposed here**; none are invented.
 - The data lives in `apps/api/src/cli/rbac-draft-matrix.ts`, and a test keeps that file and this table identical.
@@ -158,6 +158,25 @@ Applying it does four things:
 | `support_executive` | `tickets.read` | GLOBAL |
 | `check_in_staff` | `tickets.read` | EVENT |
 | `check_in_staff` | `checkin.scan` | EVENT |
+| `admin` | `notifications.templates.read` | GLOBAL |
+| `admin` | `notifications.templates.manage` | GLOBAL |
+| `admin` | `notifications.logs.read` | GLOBAL |
+| `admin` | `notifications.manage` | GLOBAL |
+| `admin` | `support.tickets.read` | GLOBAL |
+| `admin` | `support.tickets.create` | GLOBAL |
+| `admin` | `support.tickets.reply` | GLOBAL |
+| `admin` | `support.tickets.manage` | GLOBAL |
+| `admin` | `support.tickets.escalate` | GLOBAL |
+| `marketing_manager` | `notifications.templates.read` | GLOBAL |
+| `support_executive` | `notifications.templates.read` | GLOBAL |
+| `support_executive` | `support.tickets.read` | GLOBAL |
+| `support_executive` | `support.tickets.create` | GLOBAL |
+| `support_executive` | `support.tickets.reply` | ASSIGNED_LEAD |
+| `support_executive` | `support.tickets.reply` | OWNED_RECORD |
+| `support_executive` | `support.tickets.manage` | ASSIGNED_LEAD |
+| `support_executive` | `support.tickets.manage` | OWNED_RECORD |
+| `support_executive` | `support.tickets.escalate` | ASSIGNED_LEAD |
+| `support_executive` | `support.tickets.escalate` | OWNED_RECORD |
 
 The rows from `admin` · `events.read` down are the **Phase 5 proposal (D23)**: event catalogue, ticket configuration, media and CMS. No role other than Admin is proposed `events.archive` or `catalogue.manage`.
 
@@ -166,6 +185,8 @@ The rows from `admin` · `enquiries.read` down are the **Phase 6 proposal (D24)*
 The rows from `admin` · `bookings.read` down are the **Phase 7 proposal (D25)**: ticket bookings and payments. Event Managers book, cancel and release holds for events in their cities; Sales Managers book on a buyer's behalf; Support and Check-in staff only read bookings (Check-in for their assigned events). Payment data is finance data: only Finance Managers reconcile (`payments.reconcile`, critical), and Admins only read payments. Finance Managers read bookings but cannot create or cancel them.
 
 The rows from `admin` · `tickets.read` down are the **Phase 8 proposal (D26)**: issued tickets and gate check-in. Check-in staff scan tickets and see ticket details only for the events they are assigned to (EVENT scope); they cannot show QR codes, cancel or reissue tickets, undo an admission or read attendance reports. Event Managers run the gate for their cities: every ticket and check-in key at CITY scope, including the high-risk `tickets.qr.view`, `tickets.cancel` and `checkin.undo`. Support Executives read tickets to answer buyers but cannot show a QR code: buyers open their own tickets with their booking link.
+
+The rows from `admin` · `notifications.templates.read` down are the **Phase 9 proposal (D27)**: notifications and customer support. Admins hold every notification and support key; they are the supervisors tickets are escalated to. Delivery logs (`notifications.logs.read`, high risk: they show masked addresses and message values) and retrying or cancelling messages (`notifications.manage`) stay with Admin. Support Executives see the whole support inbox and record requests, but reply to, change and escalate only the tickets assigned to them or that they recorded; an Admin assigns new tickets. Marketing and Support read templates (to know what customers receive) but only Admin edits them.
 
 ## Reserved for Super Admin in this draft
 
@@ -196,3 +217,6 @@ Because of the delegation ceiling, an Admin can assign only roles whose grants t
 13. Phase 7: should Admins read payments (`payments.read`, as drafted), or should payment data stay with Finance Managers only?
 14. Phase 8: should Support Executives show a buyer's QR code (`tickets.qr.view`, high risk, audited; not drafted), or should buyers only use their own booking link?
 15. Phase 8: should Check-in staff undo their own mistaken admissions (`checkin.undo`; not drafted), or should undo stay with Event Managers as drafted?
+16. Phase 9: should Support Executives pick up and work any ticket (`support.tickets.reply`, `.manage` and `.escalate` at GLOBAL), or only those assigned to them or that they recorded, as drafted, with an Admin assigning new tickets?
+17. Phase 9: who edits customer message templates (`notifications.templates.manage`, high risk): only Admin, as drafted, or also the Marketing Manager?
+18. Phase 9: who are the supervisors support tickets are escalated to? The draft has no support-manager role, so escalation goes to Admins.

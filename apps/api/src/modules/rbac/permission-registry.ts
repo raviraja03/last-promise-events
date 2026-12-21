@@ -11,6 +11,8 @@
  * Phase 7 (D25): bookings.* (by event: GLOBAL, CITY, EVENT) and payments.* (GLOBAL only, for finance).
  * Phase 8 (D26): tickets.read, tickets.qr.view, tickets.cancel and checkin.* (by event), so gate staff
  * can be limited to the events they work.
+ * Phase 9 (D27): notifications.* (GLOBAL: templates, delivery logs, retries) and support.tickets.*
+ * (GLOBAL, ASSIGNED_LEAD = assigned to me, OWNED_RECORD = raised by me).
  * The default grants per role are NOT here: they await founder approval (D9; see
  * docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md).
  */
@@ -267,6 +269,52 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
     "normal",
     "View attendance dashboards, check-in logs and event check-in reports for events in scope.",
     ["GLOBAL", "CITY", "EVENT"],
+  ),
+  // ─── Phase 9 (D27) ───────────────────────────────────────────────────────────────────────────────
+  define(
+    "notifications.templates.read",
+    "normal",
+    "View notification templates, their variables and previews.",
+  ),
+  define(
+    "notifications.templates.manage",
+    "high",
+    "Edit notification template text and switch templates on or off (locked workflows cannot be switched on).",
+  ),
+  define(
+    "notifications.logs.read",
+    "high",
+    "View notification delivery logs, attempts and monitoring (addresses masked; message variables visible).",
+  ),
+  define("notifications.manage", "high", "Retry failed notifications and cancel queued ones."),
+  define(
+    "support.tickets.read",
+    "normal",
+    "View support tickets, their conversation, internal notes and communication history.",
+    ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
+  ),
+  define(
+    "support.tickets.create",
+    "normal",
+    "Raise a support ticket on a customer's behalf (phone, e-mail or walk-in).",
+  ),
+  define(
+    "support.tickets.reply",
+    "normal",
+    "Reply to the customer (sent by e-mail) and add internal notes on tickets in scope.",
+    ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
+  ),
+  define(
+    "support.tickets.manage",
+    "normal",
+    "Assign tickets, change status and priority, resolve, close and reopen tickets in scope.",
+    ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
+  ),
+  define(
+    "support.tickets.escalate",
+    "normal",
+    "Escalate a ticket in scope to another staff member, with a reason.",
+    ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
   ),
 ];
 

@@ -167,6 +167,17 @@ export class StaffAccountsService {
     });
   }
 
+  /** An ACTIVE staff member's name and e-mail (escalation e-mails, D27), or null. */
+  async activeContact(
+    id: string,
+    tx?: PrismaTx,
+  ): Promise<{ id: string; fullName: string; email: string } | null> {
+    return (tx ?? this.prisma.client).staffAccount.findFirst({
+      where: { id, status: "ACTIVE" },
+      select: { id: true, fullName: true, email: true },
+    });
+  }
+
   /** True when every ID is an ACTIVE staff account (assignees, managers, team members). */
   async allActive(ids: readonly string[], tx?: PrismaTx): Promise<boolean> {
     const wanted = [...new Set(ids)];

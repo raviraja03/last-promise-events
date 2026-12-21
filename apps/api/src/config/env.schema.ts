@@ -92,8 +92,49 @@ export const envSchema = z
     STAFF_MFA_ENCRYPTION_KEY: aes256Key.optional(),
     /** Where staff are sent by invitation and password-reset emails. */
     ADMIN_WEB_BASE_URL: webOrigin.default("http://localhost:3001"),
-    /** Only the development outbox exists until an email provider is chosen (D7). */
-    EMAIL_TRANSPORT: z.enum(["dev-outbox"]).default("dev-outbox"),
+    /**
+     * dev-outbox (in memory, development only) or smtp (any SMTP relay: Amazon SES SMTP in Mumbai, Zoho,
+     * Google Workspace; D27). Production refuses dev-outbox.
+     */
+    EMAIL_TRANSPORT: z.enum(["dev-outbox", "smtp"]).default("dev-outbox"),
+    SMTP_HOST: z.string().trim().min(1).max(253).optional(),
+    SMTP_PORT: positiveInt(1, 65_535).default(587),
+    /** true = TLS from the first byte (port 465); false = STARTTLS, which is then required. */
+    SMTP_SECURE: booleanString.default(false),
+    SMTP_USER: z.string().trim().min(1).max(320).optional(),
+    SMTP_PASSWORD: z.string().min(1).max(500).optional(),
+    /** The sender, e.g. "Last Promise Events <no-reply@lastpromiseevents.com>". */
+    EMAIL_FROM: z
+      .string()
+      .trim()
+      .min(3)
+      .max(320)
+      .regex(/^[^\r\n]+$/, "must be one line")
+      .optional(),
+
+    /**
+     * Notifications (D27). With REDIS_URL, BullMQ carries delivery jobs; without it an in-process poller
+     * reads due messages from the database. The database is the record either way.
+     */
+    REDIS_URL: z
+      .string()
+      .trim()
+      .regex(/^rediss?:\/\//, "must be a redis:// or rediss:// URL")
+      .optional(),
+    /** How often the poller (or the BullMQ recovery sweep) looks for due messages; 0 = off (tests). */
+    NOTIFICATION_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3_600).default(5),
+    NOTIFICATION_MAX_ATTEMPTS: positiveInt(1, 10).default(5),
+    /** First retry delay; doubles each attempt, capped at one hour. */
+    NOTIFICATION_RETRY_BASE_SECONDS: positiveInt(1, 3_600).default(30),
+    /** Sends per channel per minute from this process (provider protection). */
+    NOTIFICATION_RATE_PER_MINUTE: positiveInt(1, 10_000).default(60),
+    /** Messages to one recipient per hour; more are held back until the hour passes. */
+    NOTIFICATION_RECIPIENT_HOURLY_LIMIT: positiveInt(1, 1_000).default(10),
+    /** Where operational alerts go (payment reconciliation issues). Unset = no alert e-mails. */
+    NOTIFICATION_OPS_EMAIL: z.email().max(320).optional(),
+    /** SMS waits for DLT registration and push for the mobile app: fakes only (D27). */
+    SMS_PROVIDER: z.enum(["fake"]).default("fake"),
+    PUSH_PROVIDER: z.enum(["fake"]).default("fake"),
     /** Only the local-disk driver exists until the S3 bucket is provisioned (D15, gate G0). */
     MEDIA_STORAGE: z.enum(["local"]).default("local"),
     /** Folder for the local media driver (relative to the working directory). Never used in production. */
@@ -128,9 +169,18 @@ export const envSchema = z
     SHUTDOWN_TIMEOUT_MS: positiveInt(1_000, 120_000).default(10_000),
   })
   .superRefine((env, ctx) => {
+    if (env.EMAIL_TRANSPORT === "smtp") {
+      for (const key of ["SMTP_HOST", "EMAIL_FROM"] as const) {
+        if (!env[key])
+          ctx.addIssue({ code: "custom", path: [key], message: "is required with EMAIL_TRANSPORT=smtp" });
+      }
+    }
     if (env.NODE_ENV !== "production") return;
     for (const key of ["STAFF_AUTH_SECRET", "STAFF_MFA_ENCRYPTION_KEY", "TICKET_QR_SECRET"] as const) {
       if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "is required in production" });
+    }
+    if (env.EMAIL_TRANSPORT === "smtp" && env.SMTP_PASSWORD && !env.SMTP_USER) {
+      ctx.addIssue({ code: "custom", path: ["SMTP_USER"], message: "is required with SMTP_PASSWORD" });
     }
     if (env.EMAIL_TRANSPORT === "dev-outbox") {
       ctx.addIssue({
@@ -193,7 +243,28 @@ export interface AppConfig {
     readonly ephemeralSecrets: readonly string[];
   };
   readonly adminWebBaseUrl: string;
-  readonly email: { readonly transport: "dev-outbox" };
+  readonly email: {
+    readonly transport: "dev-outbox" | "smtp";
+    readonly smtp: {
+      readonly host: string;
+      readonly port: number;
+      readonly secure: boolean;
+      readonly user: string | undefined;
+      readonly password: string | undefined;
+    } | null;
+    readonly from: string;
+  };
+  readonly notifications: {
+    readonly redisUrl: string | undefined;
+    readonly pollIntervalSeconds: number;
+    readonly maxAttempts: number;
+    readonly retryBaseSeconds: number;
+    readonly ratePerMinute: number;
+    readonly recipientHourlyLimit: number;
+    readonly opsEmail: string | undefined;
+    readonly smsProvider: "fake";
+    readonly pushProvider: "fake";
+  };
   readonly media: { readonly storage: "local"; readonly localDir: string; readonly maxBytes: number };
   readonly http: {
     readonly corsAllowedOrigins: readonly string[];
@@ -265,7 +336,31 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
       ],
     },
     adminWebBaseUrl: env.ADMIN_WEB_BASE_URL,
-    email: { transport: env.EMAIL_TRANSPORT },
+    email: {
+      transport: env.EMAIL_TRANSPORT,
+      smtp:
+        env.EMAIL_TRANSPORT === "smtp" && env.SMTP_HOST
+          ? {
+              host: env.SMTP_HOST,
+              port: env.SMTP_PORT,
+              secure: env.SMTP_SECURE,
+              user: env.SMTP_USER,
+              password: env.SMTP_PASSWORD,
+            }
+          : null,
+      from: env.EMAIL_FROM ?? "Last Promise Events <no-reply@localhost>",
+    },
+    notifications: {
+      redisUrl: env.REDIS_URL,
+      pollIntervalSeconds: env.NOTIFICATION_POLL_INTERVAL_SECONDS,
+      maxAttempts: env.NOTIFICATION_MAX_ATTEMPTS,
+      retryBaseSeconds: env.NOTIFICATION_RETRY_BASE_SECONDS,
+      ratePerMinute: env.NOTIFICATION_RATE_PER_MINUTE,
+      recipientHourlyLimit: env.NOTIFICATION_RECIPIENT_HOURLY_LIMIT,
+      opsEmail: env.NOTIFICATION_OPS_EMAIL?.toLowerCase(),
+      smsProvider: env.SMS_PROVIDER,
+      pushProvider: env.PUSH_PROVIDER,
+    },
     media: { storage: env.MEDIA_STORAGE, localDir: env.MEDIA_LOCAL_DIR, maxBytes: env.MEDIA_MAX_BYTES },
     http: {
       corsAllowedOrigins: env.CORS_ALLOWED_ORIGINS,

@@ -8,7 +8,8 @@ import type { ScopeType } from "../modules/rbac/index.js";
  * Covers the permissions that exist today: staff, roles and audit (Phase 4); the event catalogue,
  * tickets configuration, media and CMS keys (Phase 5, D23); and the enquiries, CRM, proposals and
  * operations keys (Phase 6, D24); the bookings and payments keys (Phase 7, D25); and the tickets and
- * check-in keys (Phase 8, D26). Phases 5 to 8 are proposed, not approved. Refund keys and any financial
+ * check-in keys (Phase 8, D26); and the notifications and support keys (Phase 9, D27). Phases 5 to 9 are
+ * proposed, not approved. Refund keys and any financial
  * limits are added with their modules and need their own approval; none are invented here.
  * Mirrors docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md; a test keeps the two in step.
  */
@@ -71,6 +72,16 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "checkin.scan", scopeType: "GLOBAL" },
     { permissionKey: "checkin.undo", scopeType: "GLOBAL" },
     { permissionKey: "checkin.read", scopeType: "GLOBAL" },
+    // Phase 9 (D27 proposal)
+    { permissionKey: "notifications.templates.read", scopeType: "GLOBAL" },
+    { permissionKey: "notifications.templates.manage", scopeType: "GLOBAL" },
+    { permissionKey: "notifications.logs.read", scopeType: "GLOBAL" },
+    { permissionKey: "notifications.manage", scopeType: "GLOBAL" },
+    { permissionKey: "support.tickets.read", scopeType: "GLOBAL" },
+    { permissionKey: "support.tickets.create", scopeType: "GLOBAL" },
+    { permissionKey: "support.tickets.reply", scopeType: "GLOBAL" },
+    { permissionKey: "support.tickets.manage", scopeType: "GLOBAL" },
+    { permissionKey: "support.tickets.escalate", scopeType: "GLOBAL" },
   ],
   event_manager: [
     { permissionKey: "rbac.users.read", scopeType: "DEPARTMENT" },
@@ -156,6 +167,8 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "cms.read", scopeType: "GLOBAL" },
     { permissionKey: "cms.manage", scopeType: "GLOBAL" },
     { permissionKey: "cms.publish", scopeType: "GLOBAL" },
+    // Phase 9 (D27 proposal)
+    { permissionKey: "notifications.templates.read", scopeType: "GLOBAL" },
   ],
   support_executive: [
     // Phase 5 (D23 proposal)
@@ -167,6 +180,16 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "bookings.read", scopeType: "GLOBAL" },
     // Phase 8 (D26 proposal)
     { permissionKey: "tickets.read", scopeType: "GLOBAL" },
+    // Phase 9 (D27 proposal)
+    { permissionKey: "notifications.templates.read", scopeType: "GLOBAL" },
+    { permissionKey: "support.tickets.read", scopeType: "GLOBAL" },
+    { permissionKey: "support.tickets.create", scopeType: "GLOBAL" },
+    { permissionKey: "support.tickets.reply", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "support.tickets.reply", scopeType: "OWNED_RECORD" },
+    { permissionKey: "support.tickets.manage", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "support.tickets.manage", scopeType: "OWNED_RECORD" },
+    { permissionKey: "support.tickets.escalate", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "support.tickets.escalate", scopeType: "OWNED_RECORD" },
   ],
   check_in_staff: [
     // Phase 5 (D23 proposal)

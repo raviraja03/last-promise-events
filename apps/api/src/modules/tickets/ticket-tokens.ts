@@ -77,3 +77,16 @@ export function renderQrSvg(text: string): string {
     `<rect width="${full}" height="${full}" fill="#ffffff"/><path fill="#000000" d="${path}"/></svg>`
   );
 }
+
+/**
+ * The QR code as a GIF, for the ticket-delivery e-mail (D27): e-mail clients do not show SVG. Built
+ * again at each send attempt from the ticket's current version, so it is never stored and a reissued
+ * ticket never e-mails a void code.
+ */
+export function renderQrGif(text: string): Buffer {
+  const code = qrcode(0, "M");
+  code.addData(text, "Byte");
+  code.make();
+  const url = code.createDataURL(8, 32);
+  return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
+}

@@ -312,10 +312,18 @@ export const navigation: readonly NavGroup[] = [
     phase: 9,
     items: [
       {
-        label: "Templates and delivery",
+        label: "Delivery log",
         href: "/notifications",
-        permission: "notifications.read",
-        description: "Email, push and SMS templates and delivery logs.",
+        permission: "notifications.logs.read",
+        description:
+          "Every e-mail, SMS and push message: status, attempts, failures, retries and monitoring.",
+      },
+      {
+        label: "Templates",
+        href: "/notifications/templates",
+        permission: "notifications.templates.read",
+        description:
+          "Message templates per workflow and channel, with preview. Unready workflows stay locked.",
       },
     ],
   },
@@ -326,10 +334,17 @@ export const navigation: readonly NavGroup[] = [
     phase: 9,
     items: [
       {
-        label: "Cases",
+        label: "Inbox",
         href: "/support",
-        permission: "support.read",
-        description: "Support cases, assignment and SLAs.",
+        permission: "support.tickets.read",
+        description:
+          "Customer support tickets: assignment, replies, internal notes, escalation and resolution.",
+      },
+      {
+        label: "Record a request",
+        href: "/support/new",
+        permission: "support.tickets.create",
+        description: "Log a request taken by phone, e-mail or in person.",
       },
     ],
   },

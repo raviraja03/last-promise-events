@@ -149,6 +149,59 @@ describe("configuration", () => {
     assert.equal(problemsOf({ TICKET_QR_SECRET: "short" }).length, 1);
   });
 
+  it("configures e-mail and the notification engine (D27): dev outbox by default, SMTP only when complete", () => {
+    const defaults = loadConfig({});
+    assert.equal(defaults.email.transport, "dev-outbox");
+    assert.equal(defaults.email.smtp, null);
+    assert.deepEqual(
+      {
+        redisUrl: defaults.notifications.redisUrl,
+        pollIntervalSeconds: defaults.notifications.pollIntervalSeconds,
+        maxAttempts: defaults.notifications.maxAttempts,
+        retryBaseSeconds: defaults.notifications.retryBaseSeconds,
+        ratePerMinute: defaults.notifications.ratePerMinute,
+        recipientHourlyLimit: defaults.notifications.recipientHourlyLimit,
+        smsProvider: defaults.notifications.smsProvider,
+        pushProvider: defaults.notifications.pushProvider,
+      },
+      {
+        redisUrl: undefined,
+        pollIntervalSeconds: 5,
+        maxAttempts: 5,
+        retryBaseSeconds: 30,
+        ratePerMinute: 60,
+        recipientHourlyLimit: 10,
+        smsProvider: "fake",
+        pushProvider: "fake",
+      },
+    );
+    const smtp = loadConfig({
+      EMAIL_TRANSPORT: "smtp",
+      SMTP_HOST: "smtp.example.com",
+      SMTP_USER: "mailer",
+      SMTP_PASSWORD: "not-a-real-password",
+      EMAIL_FROM: "Last Promise Events <no-reply@example.com>",
+      REDIS_URL: "rediss://cache.example.com:6380",
+      NOTIFICATION_OPS_EMAIL: "Ops@Example.com",
+    });
+    assert.equal(smtp.email.transport, "smtp");
+    assert.equal(smtp.email.smtp?.host, "smtp.example.com");
+    assert.equal(smtp.email.smtp?.port, 587);
+    assert.equal(smtp.email.smtp?.secure, false);
+    assert.equal(smtp.notifications.redisUrl, "rediss://cache.example.com:6380");
+    assert.equal(smtp.notifications.opsEmail, "ops@example.com");
+    // SMTP needs a host and a sender; WhatsApp and real SMS providers are not configurable.
+    assert.ok(problemsOf({ EMAIL_TRANSPORT: "smtp" }).length >= 2);
+    assert.equal(problemsOf({ REDIS_URL: "http://cache" }).length, 1);
+    assert.equal(problemsOf({ SMS_PROVIDER: "twilio" }).length, 1);
+    assert.equal(problemsOf({ NOTIFICATION_MAX_ATTEMPTS: "0" }).length, 1);
+    assert.equal(problemsOf({ NOTIFICATION_OPS_EMAIL: "not-an-email" }).length, 1);
+    assert.equal(
+      loadConfig({ NOTIFICATION_POLL_INTERVAL_SECONDS: "0" }).notifications.pollIntervalSeconds,
+      0,
+    );
+  });
+
   it("validates numeric and size limits", () => {
     assert.equal(problemsOf({ RATE_LIMIT_MAX: "0" }).length, 1);
     assert.equal(problemsOf({ BODY_LIMIT: "10gb" }).length, 1);

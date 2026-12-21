@@ -99,9 +99,9 @@ export class TicketInventoryService {
   }
 
   /** Events by ID, for booking lists and pages. */
-  async summaries(ids: readonly string[]): Promise<Map<string, EventSummary>> {
+  async summaries(ids: readonly string[], tx?: PrismaTx): Promise<Map<string, EventSummary>> {
     if (ids.length === 0) return new Map();
-    const rows = await this.prisma.client.catalogueEvent.findMany({
+    const rows = await (tx ?? this.prisma.client).catalogueEvent.findMany({
       where: { id: { in: [...new Set(ids)] } },
       select: SUMMARY,
     });

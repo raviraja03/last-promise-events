@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 
 import { AuditModule } from "../audit/index.js";
+import { NotificationsModule } from "../notifications/index.js";
 import { UsersModule } from "../users/index.js";
 import { FakePaymentProvider } from "./fake-gateway.provider.js";
 import { PaymentOutcomes } from "./payment-outcomes.js";
@@ -21,7 +22,7 @@ import { PaymentsService } from "./payments.service.js";
  * Depends on: audit, users. Bookings depend on payments (PaymentOutcomes), never the other way round.
  */
 @Module({
-  imports: [AuditModule, UsersModule],
+  imports: [AuditModule, NotificationsModule, UsersModule],
   controllers: [PaymentsController, PaymentWebhooksController, FakeGatewayDevController],
   providers: [
     FakePaymentProvider,

@@ -113,6 +113,16 @@ The camera needs HTTPS (or `localhost`) and is allowed for this origin only (`Pe
 
 API reference: `docs/architecture/TICKETING_CHECKIN_API.md`.
 
+## Notifications and support (Phase 9, D27)
+
+- `/notifications`: the delivery log (masked addresses, status, attempts, errors) with 24-hour monitoring, and retrying failed messages (`notifications.manage`). `/notifications/[id]` shows one message's values and attempts, with retry and cancel.
+- `/notifications/templates` and `/notifications/templates/[key]/[channel]`: every workflow and channel, on, off or locked with the reason; the editor previews with example values and saves (`notifications.templates.manage`). Locked workflows (SMS, push, reminders, refunds, customer sign-in) cannot be switched on.
+- `/support`: the support inbox (open, mine, unassigned, escalated, all) with counts and filters. `/support/new` records a phone, e-mail or walk-in request. `/support/[id]` has the conversation, replies (e-mailed to the customer), internal notes, assignment, status, priority, escalation to a supervisor, resolve, close, reopen, the history and the e-mails sent.
+
+The API checks every permission and the ticket's scope; the pages hide what the caller cannot do.
+
+API reference: `docs/architecture/NOTIFICATIONS_SUPPORT_API.md`.
+
 ## Navigation and permissions
 
 `src/config/navigation.ts` is the single source for the sidebar, breadcrumbs and section routes. It has 16 groups, as specified, and each item names its permission key (ADR-007 format `<module>.<resource?>.<action>`, PRD actions).

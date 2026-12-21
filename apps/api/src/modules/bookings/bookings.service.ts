@@ -22,6 +22,7 @@ import {
   type InventoryLine,
   TicketInventoryService,
 } from "../events/index.js";
+import { NotificationsService } from "../notifications/index.js";
 import {
   type CaptureResult,
   type CheckoutDetails,
@@ -31,6 +32,7 @@ import {
 import { AuthzService } from "../rbac/index.js";
 import { TicketsService } from "../tickets/index.js";
 import { StaffAccountsService } from "../users/index.js";
+import { formatEventStart, formatRupees } from "./booking-messages.js";
 import {
   AWAITING,
   type BookingChannel,
@@ -208,6 +210,15 @@ function snapshot(row: Prisma.TicketOrderGetPayload<object>): Record<string, unk
  * row first and the order second; nothing here locks a payment, so the two never wait on each other in a
  * cycle.
  */
+export interface BookingSupportContext {
+  readonly orderId: string;
+  readonly reference: string;
+  readonly eventId: string;
+  readonly buyerName: string;
+  readonly buyerEmail: string;
+  readonly buyerPhone: string;
+}
+
 @Injectable()
 export class BookingsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BookingsService.name);
@@ -221,6 +232,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   private readonly staff: StaffAccountsService;
   private readonly security: SecurityService;
   private readonly tickets: TicketsService;
+  private readonly notifications: NotificationsService;
   private sweeper: NodeJS.Timeout | null = null;
 
   constructor(
@@ -234,6 +246,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     staff: StaffAccountsService,
     security: SecurityService,
     tickets: TicketsService,
+    notifications: NotificationsService,
   ) {
     this.prisma = prisma;
     this.config = config;
@@ -245,6 +258,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     this.staff = staff;
     this.security = security;
     this.tickets = tickets;
+    this.notifications = notifications;
   }
 
   onModuleInit(): void {
@@ -255,9 +269,11 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     const seconds = this.config.booking.sweepIntervalSeconds;
     if (seconds > 0) {
       this.sweeper = setInterval(() => {
-        this.expireDue(SYSTEM_CONTEXT("hold-sweeper"), 200).catch((error: unknown) =>
-          this.logger.error(`Hold sweep failed: ${error instanceof Error ? error.message : String(error)}`),
-        );
+        this.expireDue(SYSTEM_CONTEXT("hold-sweeper"), 200)
+          .then(() => this.remindDue(new Date(), 200))
+          .catch((error: unknown) =>
+            this.logger.error(`Hold sweep failed: ${error instanceof Error ? error.message : String(error)}`),
+          );
       }, seconds * 1000);
       this.sweeper.unref();
     }
@@ -309,6 +325,38 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   async publicTickets(reference: string, token: string | undefined) {
     const order = await this.byToken(reference, token);
     return { status: order.status, tickets: await this.tickets.forBuyer(order.id) };
+  }
+
+  // ─── For the support module (D27) ───────────────────────────────────────────────────────────────
+
+  /**
+   * The booking a buyer's support request is about, proven by its access token (the booking link).
+   * Returns the buyer's details so the request needs no form. Unknown and wrong-token look the same.
+   */
+  async supportContextForBuyer(reference: string, token: string | undefined): Promise<BookingSupportContext> {
+    const order = await this.byToken(reference, token);
+    return {
+      orderId: order.id,
+      reference: order.reference,
+      eventId: order.eventId,
+      buyerName: order.buyerName,
+      buyerEmail: order.buyerEmail,
+      buyerPhone: order.buyerPhone,
+    };
+  }
+
+  /**
+   * A booking that staff link to a support ticket by its reference. Only the link: staff enter the
+   * customer's details themselves, so support.tickets.create never reveals a buyer's contact details.
+   */
+  async supportLinkForStaff(
+    reference: string,
+  ): Promise<{ orderId: string; reference: string; eventId: string } | null> {
+    const order = await this.prisma.client.ticketOrder.findUnique({
+      where: { reference },
+      select: { id: true, reference: true, eventId: true },
+    });
+    return order ? { orderId: order.id, reference: order.reference, eventId: order.eventId } : null;
   }
 
   private async byToken(reference: string, token: string | undefined): Promise<OrderRow> {
@@ -698,7 +746,10 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       },
       include: WITH_LINES,
     });
-    if (free) await this.tickets.issueForOrder(tx, issueInputOf(order));
+    if (free) {
+      const issued = await this.tickets.issueForOrder(tx, issueInputOf(order));
+      await this.notifyConfirmed(tx, order, issued, false);
+    }
     await this.history(
       tx,
       order.id,
@@ -915,6 +966,17 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         },
         tx,
       );
+      const vars = await this.bookingVariables(tx, updated);
+      await this.notifications.notify(
+        {
+          templateKey: "booking.cancelled",
+          to: { EMAIL: updated.buyerEmail, SMS: updated.buyerPhone },
+          variables: { ...vars, reason: input.reason },
+          dedupeKey: `booking.cancelled:${updated.id}`,
+          source: { type: "ticket_order", id: updated.id },
+        },
+        tx,
+      );
     });
     return this.prisma.client.ticketOrder.findUniqueOrThrow({ where: { id: orderId }, include: WITH_LINES });
   }
@@ -953,7 +1015,10 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         version: { increment: 1 },
       },
     });
-    if (status === "CONFIRMED") await this.tickets.issueForOrder(tx, issueInputOf(updated, order.items));
+    if (status === "CONFIRMED") {
+      const issued = await this.tickets.issueForOrder(tx, issueInputOf(updated, order.items));
+      await this.notifyConfirmed(tx, updated, issued, true);
+    }
     await this.history(tx, order.id, order.status, status, "GATEWAY", null, reason);
     await this.audit.record(
       GATEWAY_CONTEXT,
@@ -979,6 +1044,109 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     });
     await this.history(tx, order.id, order.status, "PAYMENT_FAILED", "GATEWAY", null, reason.slice(0, 500));
     return true;
+  }
+
+  // ─── Notifications (D27): queued in the same transaction, so they exist only if it commits ─────────
+
+  private async bookingVariables(
+    tx: PrismaTx,
+    order: Prisma.TicketOrderGetPayload<object>,
+  ): Promise<Record<string, string>> {
+    const event = (await this.inventory.summaries([order.eventId], tx)).get(order.eventId);
+    return {
+      buyerName: order.buyerName,
+      reference: order.reference,
+      eventTitle: event?.title ?? "your event",
+      eventStart: event ? formatEventStart(event.startsAt, event.timezone) : "see your booking",
+    };
+  }
+
+  private async notifyConfirmed(
+    tx: PrismaTx,
+    order: Prisma.TicketOrderGetPayload<object>,
+    issued: readonly { id: string; number: string }[],
+    paid: boolean,
+  ): Promise<void> {
+    const vars = await this.bookingVariables(tx, order);
+    const to = { EMAIL: order.buyerEmail, SMS: order.buyerPhone };
+    const source = { type: "ticket_order", id: order.id };
+    await this.notifications.notify(
+      {
+        templateKey: "booking.confirmed",
+        to,
+        variables: { ...vars, ticketCount: String(order.ticketCount), total: formatRupees(order.totalMinor) },
+        dedupeKey: `booking.confirmed:${order.id}`,
+        source,
+      },
+      tx,
+    );
+    if (paid && order.totalMinor > 0n) {
+      await this.notifications.notify(
+        {
+          templateKey: "payment.captured",
+          to,
+          variables: { ...vars, amount: formatRupees(order.totalMinor) },
+          dedupeKey: `payment.captured:${order.id}`,
+          source,
+        },
+        tx,
+      );
+    }
+    if (issued.length > 0) {
+      await this.notifications.notify(
+        {
+          templateKey: "ticket.delivered",
+          to,
+          variables: {
+            ...vars,
+            ticketCount: String(issued.length),
+            ticketNumbers: issued.map((ticket) => ticket.number).join("\n"),
+          },
+          dedupeKey: `ticket.delivered:${order.id}`,
+          source,
+          attachments: issued.map((ticket) => ({ kind: "ticket-qr", ref: ticket.id })),
+        },
+        tx,
+      );
+    }
+  }
+
+  /**
+   * One reminder about 24 hours before an event starts (D27). The template is locked until the founder
+   * approves reminders, so this returns at once; the dedupe key keeps it to one per booking.
+   */
+  async remindDue(now: Date, limit: number): Promise<number> {
+    const channels = ["EMAIL", "SMS"] as const;
+    const active = await Promise.all(channels.map((c) => this.notifications.isActive("event.reminder", c)));
+    if (!active.some(Boolean)) return 0;
+    const eventIds = await this.inventory.idsWhere({
+      status: "PUBLISHED",
+      startsAt: { gt: now, lte: new Date(now.getTime() + 24 * 3600 * 1000) },
+    });
+    if (eventIds.length === 0) return 0;
+    const orders = await this.prisma.client.ticketOrder.findMany({
+      where: { eventId: { in: eventIds }, status: "CONFIRMED" },
+      orderBy: { id: "asc" },
+      take: limit,
+    });
+    let queued = 0;
+    for (const order of orders) {
+      const ids = await this.prisma.client.$transaction(async (tx) => {
+        const vars = await this.bookingVariables(tx, order);
+        return this.notifications.notify(
+          {
+            templateKey: "event.reminder",
+            to: { EMAIL: order.buyerEmail, SMS: order.buyerPhone },
+            variables: { ...vars, ticketCount: String(order.ticketCount) },
+            dedupeKey: `event.reminder:${order.id}`,
+            source: { type: "ticket_order", id: order.id },
+          },
+          tx,
+        );
+      });
+      queued += ids.length;
+    }
+    return queued;
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────────────────────────

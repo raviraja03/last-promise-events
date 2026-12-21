@@ -18,6 +18,8 @@ export class SecurityService implements OnModuleInit {
   private readonly ipKey: Buffer;
   private readonly replayKey: Buffer;
   private readonly bookingAccessKey: Buffer;
+  private readonly supportAccessKey: Buffer;
+  private readonly notificationKey: Buffer;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     this.config = config;
@@ -25,6 +27,8 @@ export class SecurityService implements OnModuleInit {
     this.ipKey = deriveKey(config.staffAuth.secret, "ip-hash");
     this.replayKey = deriveKey(config.staffAuth.secret, "refresh-replay");
     this.bookingAccessKey = deriveKey(config.staffAuth.secret, "booking-access");
+    this.supportAccessKey = deriveKey(config.staffAuth.secret, "support-access");
+    this.notificationKey = deriveKey(config.staffAuth.secret, "notification-secrets");
   }
 
   onModuleInit(): void {
@@ -55,6 +59,24 @@ export class SecurityService implements OnModuleInit {
 
   verifyBookingAccessToken(orderId: string, token: unknown): boolean {
     return typeof token === "string" && constantTimeEqual(this.bookingAccessToken(orderId), token);
+  }
+
+  /** The customer's secret for one support ticket (D27): derived like the booking token, never stored. */
+  supportAccessToken(ticketId: string): string {
+    return `lpsp_${createHmac("sha256", this.supportAccessKey).update(ticketId).digest("base64url")}`;
+  }
+
+  verifySupportAccessToken(ticketId: string, token: unknown): boolean {
+    return typeof token === "string" && constantTimeEqual(this.supportAccessToken(ticketId), token);
+  }
+
+  /** Seals a notification's secret variables (one-time links, codes) to that message (D27). */
+  sealNotificationSecrets(messageId: string, json: string): string {
+    return encrypt(this.notificationKey, json, `notification:${messageId}`);
+  }
+
+  openNotificationSecrets(messageId: string, payload: string): string {
+    return decrypt(this.notificationKey, payload, `notification:${messageId}`);
   }
 
   encryptMfaSecret(staffId: string, secret: string): string {

@@ -4,6 +4,7 @@ export {
   alreadyExists,
   invalidFields,
   invalidTransition,
+  isCheckViolation,
   isUniqueViolation,
   staleVersion,
 } from "./domain-errors.js";

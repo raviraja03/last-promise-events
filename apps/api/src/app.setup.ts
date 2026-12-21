@@ -1,3 +1,5 @@
+import type { IncomingMessage } from "node:http";
+
 import { type INestApplication, VersioningType } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { NextFunction, Request, Response } from "express";
@@ -10,6 +12,7 @@ import { resolveRequestId } from "./common/http/request-id.js";
 import type { AppConfig } from "./config/index.js";
 import { CRM_ATTACHMENT_CONTENT_TYPES, CRM_ATTACHMENT_UPLOAD_PATH } from "./modules/crm/index.js";
 import { MEDIA_UPLOAD_CONTENT_TYPES, MEDIA_UPLOAD_PATH } from "./modules/media/index.js";
+import { PAYMENT_WEBHOOK_PATHS } from "./modules/payments/index.js";
 
 /** The only routes that take a raw (non-JSON) body: file uploads, whose bytes are verified by content. */
 const RAW_UPLOAD_ROUTES: readonly { readonly path: string; readonly types: readonly string[] }[] = [
@@ -98,7 +101,7 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): IN
       origin: [...config.http.corsAllowedOrigins],
       credentials: true,
       methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
-      allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id", "Idempotency-Key"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id", "Idempotency-Key", "X-Booking-Token"],
       exposedHeaders: ["X-Request-Id", "Retry-After"],
       maxAge: 600,
     });
@@ -123,7 +126,16 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): IN
     }
     next();
   });
-  app.useBodyParser("json", { limit: config.http.bodyLimit });
+  // Gateway webhooks are signed over their exact bytes, so those routes keep the raw body too (D25).
+  // body-parser accepts `verify`; Nest's option type omits it, hence the typed variable.
+  const jsonOptions = {
+    limit: config.http.bodyLimit,
+    verify: (req: IncomingMessage & { rawBody?: Buffer }, _res: unknown, buffer: Buffer) => {
+      if (PAYMENT_WEBHOOK_PATHS.includes((req.url ?? "").split("?")[0] ?? ""))
+        req.rawBody = Buffer.from(buffer);
+    },
+  };
+  app.useBodyParser("json", jsonOptions);
   // Reaches only the upload routes: every other non-JSON body was refused above.
   app.useBodyParser("raw", { type: RAW_UPLOAD_TYPES, limit: config.media.maxBytes });
 

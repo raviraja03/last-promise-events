@@ -11,11 +11,12 @@ This guide is the contract for everyone who adds code to `apps/api`. It turns TR
 | Area | State |
 |---|---|
 | Runtime | NestJS 12.7 on Express 5, Node ≥ 24.7 (built-in Argon2id), TypeScript compiled by `tsc` to ESM (`module: nodenext`). No Nest CLI, no Jest. |
-| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac`, `audit`, `catalogue`, `events`, `media`, `cms`, `enquiries`, `crm` and `operations` have routes; the other 7 are empty boundaries. |
+| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac`, `audit`, `catalogue`, `events`, `media`, `cms`, `enquiries`, `crm`, `operations`, `bookings` and `payments` have routes; the other 5 are empty boundaries. |
 | Auth | **Staff authentication and RBAC are built (D22).** Sign-in, MFA, sessions, invitations, roles, overrides, scopes and audit (§8). Customer sign-in is not ported yet (D8). |
-| Catalogue and CMS | **Built (D23).** Cities, categories, tags, venues, media library, events with schedule, gallery, ticket types and a review and publish workflow, CMS pages, banners, FAQs and testimonials, and a read-only public API. Reference: `CATALOGUE_CMS_API.md`. No booking or payment yet. |
+| Catalogue and CMS | **Built (D23).** Cities, categories, tags, venues, media library, events with schedule, gallery, ticket types and a review and publish workflow, CMS pages, banners, FAQs and testimonials, and a read-only public API. Reference: `CATALOGUE_CMS_API.md`. Ticket types also show held, sold and available seats (D25). |
 | Enquiries, CRM and operations | **Built (D24).** Enquiry triage, assignment and conversion; customer profiles with duplicate detection and merge; the lead pipeline; proposals with revisions; notes, follow-ups and private files; managed-event projects with team, tasks, run sheet, budget, expenses and incidents. Reference: `CRM_OPERATIONS_API.md`. No payment processing. |
-| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables (D22), the catalogue and CMS tables (D23) and the CRM and operations tables (D24) are additive sections, each with one migration, applied by the database owner, **never by the API**. |
+| Bookings and payments | **Built in test mode (D25).** Guest and staff bookings with seat holds, expiry and cancellation; a payment gateway port with a **fake gateway only**; signed, idempotent webhooks; reconciliation and issues. Totals are base prices (fee and GST 0, provisional). No real gateway (D6), fees, GST or refunds (D11). Reference: `BOOKINGS_PAYMENTS_API.md`. |
+| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables (D22), the catalogue and CMS tables (D23), the CRM and operations tables (D24) and the booking and payment tables (D25) are additive sections, each with one migration, applied by the database owner, **never by the API**. |
 | Website API | The existing Next.js routes (`/api/*`, legacy `/api/v1/*`) are **unchanged and still serve production traffic** (§16). |
 
 ## 2. Running it
@@ -256,9 +257,11 @@ Scopes are `GLOBAL`, `DEPARTMENT`, `CITY`, `EVENT` (from `staff_access_scopes`),
 - `seed:super-admin`: creates the first Super Admin. Interactive, hidden password; refused when an active Super Admin already exists.
 - `seed:rbac-draft-matrix`: a dry run by default. `--apply` needs `--approved-by` and `--decision` (D9).
 
-## 9. Idempotency (convention; built with bookings and payments)
+## 9. Idempotency
 
 POSTs for checkout, payment, refund, coupon redemption and check-in require an `Idempotency-Key` header (UUID). Without it they return `400 IDEMPOTENCY_KEY_REQUIRED`. The first response is stored per (key, principal, route) and replayed for retries with the same body; a reused key with a different body is `409 CONFLICT`. Other writes should be naturally idempotent where possible.
+
+**Built so far (D25.5):** booking creation. The key is kept on the booking itself as SHA-256 over channel, caller and key, beside a hash of the normalised request: a retry returns the same booking (`replayed: true`), and a reused key with another request is `409 CONFLICT` with detail `IDEMPOTENCY_KEY_REUSED`. Staff forms send the key in the body (`idempotencyKey`), one per rendered form. Gateway webhooks are idempotent on the gateway's event ID. A general store for refunds and check-in comes with those modules.
 
 ## 10. Rate limiting, proxies and limits
 
@@ -321,7 +324,10 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 | Step-up re-authentication, CSRF token in admin-web | D22.12–13, RISK-S13: with the first financial actions. |
 | Concurrency tests on real PostgreSQL | CI (Milestone 1.9), RISK-T14. |
 | Redis (rate-limit store, queues) | With `apps/worker` (Milestone 1.5). |
-| Idempotency store | With bookings and payments. |
+| Idempotency store | Bookings keep their key on the order (D25.5); a general store comes with refunds and check-in. |
+| Real payment gateway | D6. Only the fake gateway exists, and production refuses it. Add a provider behind `PaymentProvider` (`src/modules/payments/payment-provider.ts`) and its webhook path in `PAYMENT_WEBHOOK_PATHS`. |
+| Fees, GST, refunds | D11, after the CA review. Bookings record fee and GST as 0 and mark totals provisional. |
+| Scheduled reconciliation and alerts | RISK-T03: reconciliation runs on demand today. |
 | S3 storage driver | RISK-T16: needed before the first API deployment that serves media. |
 | Full-text event search | RISK-SC02: `contains` today (D23.10). |
 | Validate CITY and EVENT scope IDs on assignment | RISK-S15. |

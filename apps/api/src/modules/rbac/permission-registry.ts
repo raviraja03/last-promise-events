@@ -8,6 +8,7 @@
  * media.upload and cms.*, as named in the API plan §3.5 and the founder's Phase 5 brief.
  * Phase 6 (D24): enquiries.*, leads.*, customers.*, crm.tasks.manage, proposals.* and operations.*,
  * with ASSIGNED_LEAD and OWNED_RECORD scopes so a sales executive sees only their own records.
+ * Phase 7 (D25): bookings.* (by event: GLOBAL, CITY, EVENT) and payments.* (GLOBAL only, for finance).
  * The default grants per role are NOT here: they await founder approval (D9; see
  * docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md).
  */
@@ -198,6 +199,37 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
     "GLOBAL",
     "OWNED_RECORD",
   ]),
+  // ─── Phase 7 (D25) ───────────────────────────────────────────────────────────────────────────────
+  define(
+    "bookings.read",
+    "normal",
+    "View ticket bookings for events in scope: buyer contact, tickets, holds and status history.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define(
+    "bookings.create",
+    "normal",
+    "Book tickets on a buyer's behalf for events in scope (the buyer still pays through the gateway).",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define(
+    "bookings.manage",
+    "high",
+    "Cancel unpaid or free bookings, issue complimentary tickets and release expired holds for events in scope.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define(
+    "payments.read",
+    "high",
+    "View gateway payments, payment attempts, the webhook event log and reconciliation issues.",
+    ["GLOBAL"],
+  ),
+  define(
+    "payments.reconcile",
+    "critical",
+    "Run reconciliation against the gateway and resolve reconciliation issues.",
+    ["GLOBAL"],
+  ),
 ];
 
 const BY_KEY = new Map(PERMISSIONS.map((permission) => [permission.key, permission]));

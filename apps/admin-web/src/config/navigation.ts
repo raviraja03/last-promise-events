@@ -162,13 +162,13 @@ export const navigation: readonly NavGroup[] = [
     id: "bookings",
     label: "Bookings",
     icon: "bookings",
-    phase: 5,
+    phase: 7,
     items: [
       {
         label: "Orders",
         href: "/bookings",
         permission: "bookings.read",
-        description: "Ticket orders, attendees and their status.",
+        description: "Ticket bookings, seat holds and their status; book on a buyer's behalf.",
       },
     ],
   },
@@ -176,13 +176,19 @@ export const navigation: readonly NavGroup[] = [
     id: "payments",
     label: "Payments",
     icon: "payments",
-    phase: 5,
+    phase: 7,
     items: [
       {
         label: "Transactions",
         href: "/payments",
         permission: "payments.read",
-        description: "Captured payments and reconciliation.",
+        description: "Gateway orders, payment attempts and their status.",
+      },
+      {
+        label: "Reconciliation",
+        href: "/payments/reconciliation",
+        permission: "payments.read",
+        description: "Issues between the gateway and our records, and the gateway event log.",
       },
       {
         label: "Refunds",

@@ -78,6 +78,7 @@ test("granting every navigation permission shows everything", () => {
 test("findNavItem matches exact paths, with or without a trailing slash", () => {
   assert.equal(findNavItem("/payments/refunds")?.item.label, "Refunds");
   assert.equal(findNavItem("/payments/refunds/")?.item.label, "Refunds");
+  assert.equal(findNavItem("/payments/reconciliation")?.item.permission, "payments.read");
   assert.equal(findNavItem("/payments/unknown"), null);
   assert.equal(findNavItem("/")?.group.id, "dashboard");
 });

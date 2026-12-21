@@ -6,6 +6,8 @@ General conventions are in `API_DEVELOPMENT_GUIDE.md`: envelopes, error codes, p
 
 **Not in this phase:** booking, holds, inventory counters, checkout, payments, fees, GST and refunds. Ticket types here are configuration only.
 
+**Since Phase 7 (D25):** ticket types carry seat counters (`heldCount`, `soldCount`) and the staff event detail shows them with `available`. A capacity edit below held plus sold seats is refused (422 on `capacity`). Bookings, holds and payments are documented in `BOOKINGS_PAYMENTS_API.md`.
+
 ## 1. Permissions
 
 All keys are registered with **no grants** for any role except Super Admin, which holds every permission by its flag. The proposed grants are in `RBAC_DRAFT_ROLE_MATRIX.md` (draft, not applied).
@@ -100,7 +102,7 @@ Pages need a body before publishing, and testimonials need `consentConfirmed`.
 | `POST /events/{id}/duplicate` | `events.create` | New DRAFT with the schedule, gallery, tags and ticket types |
 | `POST /events/{id}/{action}` | see §2 | Body `{version, reason?}` |
 | `POST /events/{id}/ticket-types` | `tickets.manage` | `name`, `kind` (GENERAL, VIP, EARLY_BIRD, GROUP, COMPLIMENTARY), `priceMinor` (paise; complimentary = 0), `capacity`, `minPerOrder`, `maxPerOrder`, optional sales window, `isActive` |
-| `PATCH /events/{id}/ticket-types/{ticketTypeId}` | `tickets.manage` | Price changes are audited as `event.ticket_price_changed`. A live event must keep one active ticket type. |
+| `PATCH /events/{id}/ticket-types/{ticketTypeId}` | `tickets.manage` | Price changes are audited as `event.ticket_price_changed`. A live event must keep one active ticket type. Capacity cannot go below held plus sold seats (D25). |
 
 ### Media
 

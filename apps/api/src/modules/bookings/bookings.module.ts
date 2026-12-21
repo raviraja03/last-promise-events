@@ -1,12 +1,25 @@
 import { Module } from "@nestjs/common";
 
+import { AuditModule } from "../audit/index.js";
+import { EventsModule } from "../events/index.js";
+import { PaymentsModule } from "../payments/index.js";
+import { RbacModule } from "../rbac/index.js";
+import { UsersModule } from "../users/index.js";
+import { BookingsController, PublicBookingsController } from "./bookings.controller.js";
+import { BookingsService } from "./bookings.service.js";
+
 /**
- * Bookings: Orders, attendees and inventory holds; the order state machine (ADR-009).
+ * Bookings: ticket orders, inventory holds and the order state machine (ADR-009, Phase 7, D25).
  *
- * Phase 3 (now): module boundary only. No routes, providers or table access yet.
- * Built in: execution-plan Phase 5.
- * Owns (future): orders, order_items, attendees, inventory_holds, order_status_history.
- * Depends on (exported services only, ADR-004): tickets, payments (coupons and refunds join as sub-areas).
+ * Owns: ticket_orders, ticket_order_items, inventory_holds, ticket_order_status_history.
+ * Depends on (exported services only, ADR-004): events (TicketInventoryService: seats on ticket_types),
+ * payments (checkout, and the PaymentOutcomes registry it calls on a verified capture or failure).
+ * Later: attendees and issued tickets (tickets module), customer accounts (D8), refunds and coupons (D11).
  */
-@Module({})
+@Module({
+  imports: [AuditModule, EventsModule, PaymentsModule, RbacModule, UsersModule],
+  controllers: [PublicBookingsController, BookingsController],
+  providers: [BookingsService],
+  exports: [BookingsService],
+})
 export class BookingsModule {}

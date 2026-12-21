@@ -92,6 +92,16 @@ Files download through `/crm/attachments/<id>/file`, which forwards the staff se
 
 API reference: `docs/architecture/CRM_OPERATIONS_API.md`.
 
+## Bookings and payments (Phase 7, D25, test mode)
+
+- `/bookings` and `/bookings/[id]`: bookings in the caller's city or event scope with filters; booking on a buyer's behalf (choose an event, then tickets; one key per form, so a double submit books once); expiring overdue holds; and one page per booking with tickets, totals, seat holds, status history, payments (only with `payments.read`) and cancellation (`bookings.manage`).
+- `/payments`, `/payments/[id]` and `/payments/reconciliation`: gateway orders with their attempts and events, reconciliation issues with their resolution, running reconciliation (`payments.reconcile`), and the gateway event log.
+- **Development only:** a booking awaiting payment shows a fake-gateway card that plays the buyer's payment (success, failure, or a lost webhook). It goes through the API's development route, which the API refuses in production.
+
+Nothing in the admin panel can mark a booking paid: only the gateway's signed webhook, or reconciliation against the gateway, does. Totals are base prices; fees and GST are not decided (D11), so the screens say so.
+
+API reference: `docs/architecture/BOOKINGS_PAYMENTS_API.md`.
+
 ## Navigation and permissions
 
 `src/config/navigation.ts` is the single source for the sidebar, breadcrumbs and section routes. It has 16 groups, as specified, and each item names its permission key (ADR-007 format `<module>.<resource?>.<action>`, PRD actions).
@@ -132,6 +142,8 @@ src/
     (admin)/enquiries/, (admin)/crm/…, (admin)/customers/, (admin)/operations/…   Phase 6 screens
     crm/attachments/[id]/file/   session-checked private file download
     actions/enquiries.ts, crm.ts, operations.ts, records.ts   Server Actions for Phase 6
+    (admin)/bookings/…, (admin)/payments/…   Phase 7 screens
+    actions/bookings.ts     Server Actions for Phase 7 (bookings, cancellation, reconciliation, dev payment)
   components/
     layout/                 AdminShell (sidebar/drawer), Breadcrumbs, UserMenu, NotificationsMenu
     ui/                     Button, Card, PageHeader, Badge, Alert, Empty/Error/AccessDenied/Loading states
@@ -143,6 +155,7 @@ src/
     api/admin-api.ts        server-only client on @lp/api-client (TRD error envelope)
     api/mutate.ts           shared Server Action plumbing: FormReader (form text → API JSON), mutate()
     api/crm-types.ts, crm-form.ts   Phase 6 response shapes and labels; form helpers
+    api/booking-types.ts    Phase 7 response shapes and status tones
     catalogue-format.ts     event-time-zone conversion and rupee/paise helpers (pure, unit-tested)
     cms-collections.ts      CMS collection form definitions
 tests/                      node:test unit tests (Node type stripping)

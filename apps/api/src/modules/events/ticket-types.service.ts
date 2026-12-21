@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 
 import type { Principal, RequestContext } from "../../common/auth/index.js";
-import { ApiException, ErrorCode, invalidFields } from "../../common/http/index.js";
+import { ApiException, ErrorCode, invalidFields, isCheckViolation } from "../../common/http/index.js";
 import { PrismaService, type PrismaTx } from "../../infrastructure/prisma/index.js";
 import { AuditService } from "../audit/index.js";
 import { readinessProblems } from "./event-rules.js";
@@ -158,11 +158,28 @@ export class TicketTypesService {
         .filter((t) => t.isActive && t.id !== ticketTypeId)
         .reduce((sum, t) => sum + t.capacity, 0);
       this.validate(event, next, otherActive);
+      const committed = before.heldCount + before.soldCount;
+      if (next.capacity < committed) {
+        throw invalidFields({
+          capacity: `${committed} seats are already held or sold; the quantity cannot go below that.`,
+        });
+      }
       const { priceMinor, ...rest } = input;
-      const row = await tx.ticketType.update({
-        where: { id: ticketTypeId },
-        data: { ...rest, ...(priceMinor !== undefined ? { priceMinor: BigInt(priceMinor) } : {}) },
-      });
+      let row: Awaited<ReturnType<typeof tx.ticketType.update>>;
+      try {
+        row = await tx.ticketType.update({
+          where: { id: ticketTypeId },
+          data: { ...rest, ...(priceMinor !== undefined ? { priceMinor: BigInt(priceMinor) } : {}) },
+        });
+      } catch (error) {
+        // A booking took seats between the read above and this write: the database CHECK refused it.
+        if (isCheckViolation(error, "ticket_types_inventory_check")) {
+          throw invalidFields({
+            capacity: "Seats were booked meanwhile; the quantity cannot go below held + sold.",
+          });
+        }
+        throw error;
+      }
       this.assertStillPublishable({
         ...event,
         ticketTypes: event.ticketTypes.map((ticket) => (ticket.id === ticketTypeId ? row : ticket)),

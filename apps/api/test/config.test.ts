@@ -40,19 +40,21 @@ describe("configuration", () => {
     assert.equal(config.logLevel, "info");
   });
 
-  it("refuses to start in production without the database, staff secrets, https admin URL, email provider and S3 storage", () => {
+  it("refuses to start in production without the database, staff secrets, https admin URL, email provider, S3 storage and a real payment gateway", () => {
     assert.deepEqual(problemsOf({ NODE_ENV: "production" }), [
       "STAFF_AUTH_SECRET: is required in production",
       "STAFF_MFA_ENCRYPTION_KEY: is required in production",
       "EMAIL_TRANSPORT: dev-outbox is refused in production; configure an email provider first (D7)",
       "MEDIA_STORAGE: local storage is refused in production; configure S3 storage first (D15)",
+      "PAYMENT_PROVIDER: the fake gateway is refused in production; configure the approved gateway first (D6)",
       "ADMIN_WEB_BASE_URL: must use https:// in production",
       "DATABASE_URL: is required in production",
     ]);
-    // Until an email provider (D7) and S3 storage (D15) exist there is no valid production configuration.
+    // Until an email provider (D7), S3 storage (D15) and the payment gateway (D6) exist there is no valid production configuration.
     assert.deepEqual(problemsOf(PRODUCTION_READY_EXCEPT_PROVIDERS), [
       "EMAIL_TRANSPORT: dev-outbox is refused in production; configure an email provider first (D7)",
       "MEDIA_STORAGE: local storage is refused in production; configure S3 storage first (D15)",
+      "PAYMENT_PROVIDER: the fake gateway is refused in production; configure the approved gateway first (D6)",
     ]);
   });
 
@@ -102,7 +104,7 @@ describe("configuration", () => {
       problemsOf({
         ...PRODUCTION_READY_EXCEPT_PROVIDERS,
         CORS_ALLOWED_ORIGINS: "http://admin.example.com",
-      }).filter((problem) => !/^(EMAIL_TRANSPORT|MEDIA_STORAGE)/.test(problem)),
+      }).filter((problem) => !/^(EMAIL_TRANSPORT|MEDIA_STORAGE|PAYMENT_PROVIDER)/.test(problem)),
       ["CORS_ALLOWED_ORIGINS: must use https:// origins in production"],
     );
   });
@@ -112,6 +114,27 @@ describe("configuration", () => {
     assert.deepEqual(config.media, { storage: "local", localDir: ".media-local", maxBytes: 5 * 1024 * 1024 });
     assert.equal(problemsOf({ MEDIA_MAX_BYTES: "100" }).length, 1);
     assert.equal(problemsOf({ MEDIA_STORAGE: "s3" }).length, 1);
+  });
+
+  it("configures bookings and the fake payment gateway (D25)", () => {
+    const defaults = loadConfig({});
+    assert.equal(defaults.payments.provider, "fake");
+    assert.deepEqual(defaults.payments.ephemeralSecrets, ["PAYMENT_FAKE_WEBHOOK_SECRET"]);
+    assert.equal(defaults.booking.holdMinutes, 10);
+    assert.equal(defaults.booking.sweepIntervalSeconds, 60);
+    const set = loadConfig({
+      PAYMENT_FAKE_WEBHOOK_SECRET: "w".repeat(40),
+      BOOKING_HOLD_MINUTES: "15",
+      BOOKING_SWEEP_INTERVAL_SECONDS: "0",
+    });
+    assert.equal(set.payments.fakeWebhookSecret, "w".repeat(40));
+    assert.deepEqual(set.payments.ephemeralSecrets, []);
+    assert.equal(set.booking.holdMinutes, 15);
+    assert.equal(set.booking.sweepIntervalSeconds, 0);
+    assert.equal(problemsOf({ PAYMENT_PROVIDER: "razorpay" }).length, 1);
+    assert.equal(problemsOf({ PAYMENT_FAKE_WEBHOOK_SECRET: "short" }).length, 1);
+    assert.equal(problemsOf({ BOOKING_HOLD_MINUTES: "0" }).length, 1);
+    assert.equal(problemsOf({ BOOKING_HOLD_MINUTES: "61" }).length, 1);
   });
 
   it("validates numeric and size limits", () => {

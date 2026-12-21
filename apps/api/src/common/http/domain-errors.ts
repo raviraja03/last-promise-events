@@ -41,3 +41,24 @@ export function invalidTransition(from: string, action: string): ApiException {
 export function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
 }
+
+/** True when the database refused a write because of the named CHECK constraint. */
+export function isCheckViolation(error: unknown, constraint: string): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const seen = new Set<unknown>();
+  const text: string[] = [];
+  const visit = (value: unknown, depth: number): void => {
+    if (depth > 4 || value === null || typeof value !== "object" || seen.has(value)) return;
+    seen.add(value);
+    for (const key of ["message", "code", "constraint"] as const) {
+      const part = (value as Record<string, unknown>)[key];
+      if (typeof part === "string") text.push(part);
+    }
+    visit((value as { cause?: unknown }).cause, depth + 1);
+    visit((value as { meta?: unknown }).meta, depth + 1);
+    const driver = (value as { meta?: { driverAdapterError?: unknown } }).meta?.driverAdapterError;
+    visit(driver, depth + 1);
+  };
+  visit(error, 0);
+  return text.some((part) => part.includes(constraint));
+}

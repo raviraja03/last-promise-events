@@ -1,6 +1,6 @@
 # Enquiries, CRM and event operations API (Phase 6, D24)
 
-This is the reference for the staff routes added in Phase 6. General conventions are in `API_DEVELOPMENT_GUIDE.md`: envelopes, error codes, pagination, validation and authentication. Decisions and their reasons are in `DECISION_LOG.md` §8 (D24).
+This is the reference for the staff routes added in Phase 6. General conventions are in `API_DEVELOPMENT_GUIDE.md`: envelopes, error codes, pagination, validation and authentication. Decisions and their reasons are in `DECISION_LOG.md` §9 (D24).
 
 **Not included:** payment processing, customer-facing proposal links, discount approval, and any change to the website's enquiry form. Budgets and expenses are records only.
 

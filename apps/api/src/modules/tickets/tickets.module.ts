@@ -1,12 +1,13 @@
 import { Module } from "@nestjs/common";
 
 /**
- * Tickets: Ticket types, inventory, issued tickets and check-ins.
+ * Tickets: issued tickets and check-ins.
  *
  * Phase 3 (now): module boundary only. No routes, providers or table access yet.
- * Built in: execution-plan Phase 5, 6.
- * Owns (future): ticket_types, ticket_inventory, tickets, check_ins.
- * Depends on (exported services only, ADR-004): events.
+ * Ticket types and seat inventory are owned by the events module (D23.2, D25: TicketInventoryService);
+ * bookings and holds by the bookings module (Phase 7).
+ * Owns (future): tickets, check_ins.
+ * Depends on (exported services only, ADR-004): events, bookings.
  */
 @Module({})
 export class TicketsModule {}

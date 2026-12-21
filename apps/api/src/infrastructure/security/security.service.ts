@@ -1,8 +1,10 @@
+import { createHmac } from "node:crypto";
+
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 
 import { APP_CONFIG, type AppConfig } from "../../config/index.js";
 import { decrypt, encrypt } from "./cipher.js";
-import { deriveKey, keyedHash } from "./tokens.js";
+import { constantTimeEqual, deriveKey, keyedHash } from "./tokens.js";
 
 /**
  * Holds the derived keys. Every purpose gets its own sub-key, so a value hashed for one purpose can never
@@ -15,12 +17,14 @@ export class SecurityService implements OnModuleInit {
   private readonly tokenKey: Buffer;
   private readonly ipKey: Buffer;
   private readonly replayKey: Buffer;
+  private readonly bookingAccessKey: Buffer;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     this.config = config;
     this.tokenKey = deriveKey(config.staffAuth.secret, "staff-token-hash");
     this.ipKey = deriveKey(config.staffAuth.secret, "ip-hash");
     this.replayKey = deriveKey(config.staffAuth.secret, "refresh-replay");
+    this.bookingAccessKey = deriveKey(config.staffAuth.secret, "booking-access");
   }
 
   onModuleInit(): void {
@@ -39,6 +43,18 @@ export class SecurityService implements OnModuleInit {
   /** Pseudonymous IP for audit and session records: comparable, not reversible without the secret. */
   hashIp(ip: string | undefined): string | null {
     return ip ? keyedHash(this.ipKey, ip) : null;
+  }
+
+  /**
+   * The guest buyer's secret for one booking (D25): derived, never stored, so an idempotent replay of the
+   * booking request can return it again. Shown once to the buyer; required to view or cancel the booking.
+   */
+  bookingAccessToken(orderId: string): string {
+    return `lpbk_${createHmac("sha256", this.bookingAccessKey).update(orderId).digest("base64url")}`;
+  }
+
+  verifyBookingAccessToken(orderId: string, token: unknown): boolean {
+    return typeof token === "string" && constantTimeEqual(this.bookingAccessToken(orderId), token);
   }
 
   encryptMfaSecret(staffId: string, secret: string): string {

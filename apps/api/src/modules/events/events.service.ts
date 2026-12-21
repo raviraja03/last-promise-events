@@ -94,6 +94,10 @@ export function ticketTypeView(row: EventRow["ticketTypes"][number]) {
     salesEndAt: row.salesEndAt,
     sortOrder: row.sortOrder,
     isActive: row.isActive,
+    /** Phase 7 (D25): seats in unpaid holds, seats sold, and what is left to book. */
+    heldCount: row.heldCount,
+    soldCount: row.soldCount,
+    available: row.capacity - row.heldCount - row.soldCount,
   };
 }
 

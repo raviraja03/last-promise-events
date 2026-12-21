@@ -101,6 +101,15 @@ export const envSchema = z
     /** Largest accepted image upload, in bytes (default 5 MiB, at most 20 MiB). */
     MEDIA_MAX_BYTES: positiveInt(1_024, 20 * 1024 * 1024).default(5 * 1024 * 1024),
 
+    /** Only the fake gateway exists until the payment gateway is approved (D6). Refused in production. */
+    PAYMENT_PROVIDER: z.enum(["fake"]).default("fake"),
+    /** Signs and verifies fake-gateway webhooks. Generated per process when unset (development and test). */
+    PAYMENT_FAKE_WEBHOOK_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+    /** How long unpaid seats stay held (D25: 10 minutes, founder 2026-12-23). */
+    BOOKING_HOLD_MINUTES: positiveInt(1, 60).default(10),
+    /** How often expired holds are swept, in seconds; 0 turns the sweep off (tests run it on demand). */
+    BOOKING_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3_600).default(60),
+
     CORS_ALLOWED_ORIGINS: originList.default([]),
     TRUST_PROXY: trustProxy.default(false),
     RATE_LIMIT_TTL_SECONDS: positiveInt(1, 86_400).default(60),
@@ -130,6 +139,13 @@ export const envSchema = z
         code: "custom",
         path: ["MEDIA_STORAGE"],
         message: "local storage is refused in production; configure S3 storage first (D15)",
+      });
+    }
+    if (env.PAYMENT_PROVIDER === "fake") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PAYMENT_PROVIDER"],
+        message: "the fake gateway is refused in production; configure the approved gateway first (D6)",
       });
     }
     if (!env.ADMIN_WEB_BASE_URL.startsWith("https://")) {
@@ -181,6 +197,13 @@ export interface AppConfig {
     readonly shutdownTimeoutMs: number;
   };
   readonly rateLimit: { readonly ttlSeconds: number; readonly max: number };
+  readonly payments: {
+    readonly provider: "fake";
+    readonly fakeWebhookSecret: string;
+    /** Names of secrets generated for this process only. */
+    readonly ephemeralSecrets: readonly string[];
+  };
+  readonly booking: { readonly holdMinutes: number; readonly sweepIntervalSeconds: number };
   readonly swagger: { readonly enabled: boolean };
 }
 
@@ -241,6 +264,15 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
       shutdownTimeoutMs: env.SHUTDOWN_TIMEOUT_MS,
     },
     rateLimit: { ttlSeconds: env.RATE_LIMIT_TTL_SECONDS, max: env.RATE_LIMIT_MAX },
+    payments: {
+      provider: env.PAYMENT_PROVIDER,
+      fakeWebhookSecret: env.PAYMENT_FAKE_WEBHOOK_SECRET ?? randomBytes(32).toString("base64url"),
+      ephemeralSecrets: env.PAYMENT_FAKE_WEBHOOK_SECRET ? [] : ["PAYMENT_FAKE_WEBHOOK_SECRET"],
+    },
+    booking: {
+      holdMinutes: env.BOOKING_HOLD_MINUTES,
+      sweepIntervalSeconds: env.BOOKING_SWEEP_INTERVAL_SECONDS,
+    },
     swagger: { enabled: env.SWAGGER_ENABLED ?? !isProduction },
   });
 }

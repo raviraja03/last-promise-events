@@ -3,3 +3,9 @@ export { EVENT_STATUSES, type EventStatus, readinessProblems, TRANSITIONS } from
 export { EventsModule } from "./events.module.js";
 export { eventScopeWhere, EventsService } from "./events.service.js";
 export { TICKET_KINDS } from "./ticket-types.service.js";
+export {
+  type BookableEvent,
+  type EventSummary,
+  type InventoryLine,
+  TicketInventoryService,
+} from "./ticket-inventory.service.js";

@@ -16,7 +16,7 @@ import { staffApi } from "./staff-admin";
  * decides what is allowed.
  */
 
-export type Method = "POST" | "PATCH" | "PUT";
+export type Method = "POST" | "PATCH" | "PUT" | "DELETE";
 
 export async function mutate(
   method: Method,

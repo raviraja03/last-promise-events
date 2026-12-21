@@ -6,8 +6,8 @@ Until it is approved, the nine role templates other than Super Admin have **no g
 
 ## Scope of this draft
 
-- It covers the permissions that exist today: the 12 staff, role and audit keys (Phase 4), and the 11 event catalogue, ticket configuration, media and CMS keys (Phase 5, D23).
-- Other domain permissions are added with their modules in later phases, each with its own approval. These include bookings, payments, refunds, CRM and check-in.
+- It covers the permissions that exist today: the 12 staff, role and audit keys (Phase 4), the 11 event catalogue, ticket configuration, media and CMS keys (Phase 5, D23), and the 16 enquiry, CRM, proposal and operations keys (Phase 6, D24).
+- Other domain permissions are added with their modules in later phases, each with its own approval. These include bookings, payments, refunds and check-in.
 - **No financial limits are proposed here**; none are invented.
 - The data lives in `apps/api/src/cli/rbac-draft-matrix.ts`, and a test keeps that file and this table identical.
 
@@ -34,6 +34,8 @@ Applying it does four things:
 - **DEPARTMENT:** the staff member's assigned departments (`staff_access_scopes`).
 - **CITY:** events in the staff member's assigned cities (`staff_access_scopes`).
 - **EVENT:** only the events assigned to the staff member.
+- **ASSIGNED_LEAD:** enquiries and leads assigned to the staff member, the proposals of those leads, and the customers who have such a lead.
+- **OWNED_RECORD:** records the staff member owns: leads they created, customer profiles they own, their own follow-ups, and projects they manage or work on.
 
 | Role | Permission | Scope |
 |---|---|---|
@@ -80,8 +82,57 @@ Applying it does four things:
 | `check_in_staff` | `events.read` | EVENT |
 | `viewer` | `events.read` | GLOBAL |
 | `viewer` | `cms.read` | GLOBAL |
+| `admin` | `enquiries.read` | GLOBAL |
+| `admin` | `enquiries.manage` | GLOBAL |
+| `admin` | `enquiries.assign` | GLOBAL |
+| `admin` | `leads.read` | GLOBAL |
+| `admin` | `leads.create` | GLOBAL |
+| `admin` | `leads.update` | GLOBAL |
+| `admin` | `leads.assign` | GLOBAL |
+| `admin` | `customers.read` | GLOBAL |
+| `admin` | `customers.manage` | GLOBAL |
+| `admin` | `crm.tasks.manage` | GLOBAL |
+| `admin` | `proposals.read` | GLOBAL |
+| `admin` | `proposals.manage` | GLOBAL |
+| `admin` | `proposals.send` | GLOBAL |
+| `admin` | `operations.read` | GLOBAL |
+| `admin` | `operations.manage` | GLOBAL |
+| `admin` | `operations.incidents.report` | GLOBAL |
+| `event_manager` | `operations.read` | GLOBAL |
+| `event_manager` | `operations.manage` | OWNED_RECORD |
+| `event_manager` | `operations.incidents.report` | GLOBAL |
+| `sales_manager` | `enquiries.read` | GLOBAL |
+| `sales_manager` | `enquiries.manage` | GLOBAL |
+| `sales_manager` | `enquiries.assign` | GLOBAL |
+| `sales_manager` | `leads.read` | GLOBAL |
+| `sales_manager` | `leads.create` | GLOBAL |
+| `sales_manager` | `leads.update` | GLOBAL |
+| `sales_manager` | `leads.assign` | GLOBAL |
+| `sales_manager` | `customers.read` | GLOBAL |
+| `sales_manager` | `customers.manage` | GLOBAL |
+| `sales_manager` | `crm.tasks.manage` | GLOBAL |
+| `sales_manager` | `proposals.read` | GLOBAL |
+| `sales_manager` | `proposals.manage` | GLOBAL |
+| `sales_manager` | `proposals.send` | GLOBAL |
+| `sales_manager` | `operations.read` | GLOBAL |
+| `sales_executive` | `enquiries.read` | ASSIGNED_LEAD |
+| `sales_executive` | `enquiries.manage` | ASSIGNED_LEAD |
+| `sales_executive` | `leads.read` | ASSIGNED_LEAD |
+| `sales_executive` | `leads.create` | GLOBAL |
+| `sales_executive` | `leads.update` | ASSIGNED_LEAD |
+| `sales_executive` | `customers.read` | ASSIGNED_LEAD |
+| `sales_executive` | `customers.manage` | ASSIGNED_LEAD |
+| `sales_executive` | `crm.tasks.manage` | OWNED_RECORD |
+| `sales_executive` | `proposals.read` | ASSIGNED_LEAD |
+| `sales_executive` | `proposals.manage` | ASSIGNED_LEAD |
+| `sales_executive` | `proposals.send` | ASSIGNED_LEAD |
+| `finance_manager` | `proposals.read` | GLOBAL |
+| `finance_manager` | `operations.read` | GLOBAL |
+| `support_executive` | `enquiries.read` | GLOBAL |
 
 The rows from `admin` · `events.read` down are the **Phase 5 proposal (D23)**: event catalogue, ticket configuration, media and CMS. No role other than Admin is proposed `events.archive` or `catalogue.manage`.
+
+The rows from `admin` · `enquiries.read` down are the **Phase 6 proposal (D24)**: enquiries, CRM, proposals and managed-event operations. A Sales Executive works only on the enquiries and leads assigned to them (ASSIGNED_LEAD) and their own follow-ups (OWNED_RECORD); a Sales Manager sees and assigns everything. Event Managers see every project and manage the ones they run or work on.
 
 ## Reserved for Super Admin in this draft
 
@@ -104,3 +155,7 @@ Because of the delegation ceiling, an Admin can assign only roles whose grants t
 5. Phase 5: should Event Managers configure ticket prices (`tickets.manage`, a high-risk key), or should pricing stay with Admin and Finance?
 6. Phase 5: should Marketing Manager publish CMS content directly (`cms.publish`, as drafted)?
 7. Phase 5: should every role see the event catalogue (`events.read`), as drafted, so sales and support can answer customer questions?
+8. Phase 6: should Sales Executives create leads directly (`leads.create`, as drafted), or only by converting enquiries assigned to them?
+9. Phase 6: should Sales Executives send proposals (`proposals.send`, a high-risk key) without a manager's review, as drafted?
+10. Phase 6: should Event Managers manage every project (`operations.manage` at GLOBAL), or only those they run or work on (OWNED_RECORD, as drafted)?
+11. Phase 6: should Support Executives read every enquiry (`enquiries.read`, as drafted) to answer customer calls, and should Finance read proposals and project budgets (as drafted)?

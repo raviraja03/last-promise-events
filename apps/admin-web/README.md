@@ -79,6 +79,19 @@ How the screens behave:
 
 API reference: `docs/architecture/CATALOGUE_CMS_API.md`.
 
+## Enquiries, CRM and event operations (Phase 6, D24)
+
+- `/enquiries` and `/enquiries/[id]`: the enquiry dashboard, filters and list, recording phone or walk-in enquiries, and one page per enquiry for triage, assignment, status, conversion to a lead (with matching customer profiles offered first), follow-ups, notes, files and activity.
+- `/crm/leads` and `/crm/leads/[id]`: the pipeline board (move a lead from its card) and the lead page with requirements, proposals, assignment, interactions, follow-ups, notes, files, stage history and activity.
+- `/crm/proposals` and `/crm/proposals/[id]`: the proposal list, and the quote editor (line items in rupees with a tax percentage per line; the API computes the totals), sending, decisions, revisions and withdrawal.
+- `/crm/follow-ups`: the follow-up calendar, two weeks at a time in India time, with overdue items first.
+- `/customers` and `/customers/[id]`: customer profiles, duplicate warnings and merging, leads, interaction history, notes and activity.
+- `/operations`, `/operations/[id]`, `/operations/tasks` and `/operations/incidents`: the operations dashboard, starting a project from a won lead, and the project page with team, tasks, run sheet, budget against spend, expenses, incidents, notes, files and activity.
+
+Files download through `/crm/attachments/<id>/file`, which forwards the staff session to the API. The API checks access to the record each time, and the file is always sent as a download. Budgets and expenses are records only; nothing here takes a payment.
+
+API reference: `docs/architecture/CRM_OPERATIONS_API.md`.
+
 ## Navigation and permissions
 
 `src/config/navigation.ts` is the single source for the sidebar, breadcrumbs and section routes. It has 16 groups, as specified, and each item names its permission key (ADR-007 format `<module>.<resource?>.<action>`, PRD actions).
@@ -116,15 +129,20 @@ src/
     (admin)/cms/[collection]/[id]/   pages, banners, FAQs and testimonials with publish workflow
     media/[id]/file/        session-checked image route (keeps the CSP at img-src 'self')
     actions/catalogue.ts, events.ts, cms.ts   Server Actions for Phase 5 (thin calls; the API enforces every rule)
+    (admin)/enquiries/, (admin)/crm/…, (admin)/customers/, (admin)/operations/…   Phase 6 screens
+    crm/attachments/[id]/file/   session-checked private file download
+    actions/enquiries.ts, crm.ts, operations.ts, records.ts   Server Actions for Phase 6
   components/
     layout/                 AdminShell (sidebar/drawer), Breadcrumbs, UserMenu, NotificationsMenu
     ui/                     Button, Card, PageHeader, Badge, Alert, Empty/Error/AccessDenied/Loading states
+    crm/                    RecordsPanel (notes, follow-ups, files) and ActivityPanel, shared by the Phase 6 pages
   config/navigation.ts      navigation + permission filtering (pure, unit-tested)
   lib/
     env.ts, server-env.ts   environment schema and cached access
     auth/                   session DAL, providers, cookie names, signed dev token, redirect guard
     api/admin-api.ts        server-only client on @lp/api-client (TRD error envelope)
     api/mutate.ts           shared Server Action plumbing: FormReader (form text → API JSON), mutate()
+    api/crm-types.ts, crm-form.ts   Phase 6 response shapes and labels; form helpers
     catalogue-format.ts     event-time-zone conversion and rupee/paise helpers (pure, unit-tested)
     cms-collections.ts      CMS collection form definitions
 tests/                      node:test unit tests (Node type stripping)

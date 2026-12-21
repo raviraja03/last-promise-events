@@ -17,7 +17,7 @@ export type ApiFailure = {
 export type ApiResult<T> = ApiSuccess<T> | ApiFailure;
 
 export type ApiCallOptions = {
-  method?: "GET" | "POST" | "PATCH" | "PUT";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   /** A binary body (media upload) sent as-is with its content type, instead of JSON. */
   raw?: { bytes: Uint8Array; contentType: string };

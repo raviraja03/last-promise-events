@@ -2,7 +2,7 @@
 
 NestJS 12 modular monolith (ADR-004) for Release 1. It serves the versioned JSON API at `/api/v1` for the admin web app, the customer website (through its BFF) and the mobile app.
 
-**Status:** foundation (D21), **staff authentication and RBAC** (founder "Phase 4", D22) and the **event catalogue and CMS** (founder "Phase 5", D23). It has not been deployed. The website's existing Next.js API routes are unchanged and remain the live API.
+**Status:** foundation (D21), **staff authentication and RBAC** (founder "Phase 4", D22) the **event catalogue and CMS** (founder "Phase 5", D23) and **enquiries, CRM and event operations** (founder "Phase 6", D24). It has not been deployed. The website's existing Next.js API routes are unchanged and remain the live API.
 
 **Built for staff:**
 
@@ -18,6 +18,15 @@ NestJS 12 modular monolith (ADR-004) for Release 1. It serves the versioned JSON
 - CMS pages, policies, blog posts, banners, FAQs and testimonials
 - a read-only public API for published content
 - media is stored on local disk in development (`MEDIA_LOCAL_DIR`). Production refuses to start until an S3 driver exists (RISK-T16).
+
+**Built for enquiries, CRM and operations (no payment processing):**
+
+- enquiry triage, assignment, status rules and conversion to leads (website enquiries keep arriving through the website, unchanged)
+- customer profiles with duplicate detection by e-mail or phone, merging and interaction history
+- the lead pipeline, requirements, and proposals with line items, tax, revisions and staff-recorded decisions
+- internal notes, follow-ups and private files on enquiries, leads, customers and projects
+- managed-event projects: team, tasks, run sheet, budget lines, expense records and incidents
+- record-based scopes: sales executives see only what is assigned to them (`ASSIGNED_LEAD`)
 
 **Requirements and setup:**
 
@@ -56,12 +65,13 @@ Swagger UI: `http://127.0.0.1:4000/api/v1/docs` (off in production unless `SWAGG
 - **Security:** Helmet (strict CSP for JSON), CORS allow-list (off by default), rate limiting (`429` + `Retry-After`), no proxy trust by default.
 - **Auth:** global `AuthGuard` + deny-by-default `PermissionGuard`, with `@Public()` / `@RequirePermission()` / `@RequireAnyPermission()` (read-only reference data).
 - **Catalogue and CMS (D23):** `catalogue` (cities, categories, tags, venues), `media` (raw image upload with byte sniffing, `ObjectStorage` port with a local development driver), `events` (events, schedule, gallery, ticket types, review and publish workflow, status history) and `cms` (pages, policies, blog posts, banners, FAQs, testimonials), plus a read-only public API. Reference: `docs/architecture/CATALOGUE_CMS_API.md`.
+- **Enquiries, CRM and operations (D24):** `enquiries` (triage and conversion over the website's `event_enquiries`), `crm` (customers, leads, proposals, notes, follow-ups, attachments, and the record registry the other two use) and `operations` (projects and their work). Reference: `docs/architecture/CRM_OPERATIONS_API.md`.
 - **Observability:** pino JSON logs with correlation IDs (`X-Request-Id`).
-- **Database:** Prisma client generated from the shared schema. The staff (D22) and catalogue and CMS (D23) tables are additive sections, each with a migration that the database owner applies; the API itself never migrates. Lazy connection.
+- **Database:** Prisma client generated from the shared schema. The staff (D22), catalogue and CMS (D23) and CRM and operations (D24) tables are additive sections, each with a migration that the database owner applies; the API itself never migrates. Lazy connection.
 - **Probes:** `/api/v1/health/live` and `/api/v1/health/ready` (`503` when the database is unavailable).
 - **Shutdown:** graceful shutdown with a timeout.
 - **Modules:** 19 domain module boundaries in `src/modules`. Architecture tests enforce index-only imports and an access policy on every route.
 
 ## Ownership
 
-This app belongs to the Admin/API track (`docs/architecture/OWNERSHIP_AND_CLEANUP_AUDIT.md` §5). It must not change the website (repository root) or `apps/mobile`. Until database ownership (P1-C5) is decided, the root Prisma schema changes only by additive, founder-approved sections (D22, D23); the API never runs migrations.
+This app belongs to the Admin/API track (`docs/architecture/OWNERSHIP_AND_CLEANUP_AUDIT.md` §5). It must not change the website (repository root) or `apps/mobile`. Until database ownership (P1-C5) is decided, the root Prisma schema changes only by additive, founder-approved sections (D22, D23, D24); the API never runs migrations.

@@ -2,7 +2,17 @@
 export type FormField = {
   name: string;
   label: string;
-  type?: "text" | "email" | "password" | "select" | "textarea" | "hidden" | "datetime-local" | "url" | "file";
+  type?:
+    | "text"
+    | "email"
+    | "password"
+    | "select"
+    | "textarea"
+    | "hidden"
+    | "date"
+    | "datetime-local"
+    | "url"
+    | "file";
   /** A multi-select; pre-selected values come from `defaultValues`. */
   multiple?: boolean;
   defaultValues?: readonly string[];

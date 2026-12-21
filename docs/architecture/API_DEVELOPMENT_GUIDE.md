@@ -11,10 +11,11 @@ This guide is the contract for everyone who adds code to `apps/api`. It turns TR
 | Area | State |
 |---|---|
 | Runtime | NestJS 12.7 on Express 5, Node ≥ 24.7 (built-in Argon2id), TypeScript compiled by `tsc` to ESM (`module: nodenext`). No Nest CLI, no Jest. |
-| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac`, `audit`, `catalogue`, `events`, `media` and `cms` have routes; the other 10 are empty boundaries. |
+| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac`, `audit`, `catalogue`, `events`, `media`, `cms`, `enquiries`, `crm` and `operations` have routes; the other 7 are empty boundaries. |
 | Auth | **Staff authentication and RBAC are built (D22).** Sign-in, MFA, sessions, invitations, roles, overrides, scopes and audit (§8). Customer sign-in is not ported yet (D8). |
 | Catalogue and CMS | **Built (D23).** Cities, categories, tags, venues, media library, events with schedule, gallery, ticket types and a review and publish workflow, CMS pages, banners, FAQs and testimonials, and a read-only public API. Reference: `CATALOGUE_CMS_API.md`. No booking or payment yet. |
-| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables (D22) and the catalogue and CMS tables (D23) are additive sections, each with one migration, applied by the database owner, **never by the API**. |
+| Enquiries, CRM and operations | **Built (D24).** Enquiry triage, assignment and conversion; customer profiles with duplicate detection and merge; the lead pipeline; proposals with revisions; notes, follow-ups and private files; managed-event projects with team, tasks, run sheet, budget, expenses and incidents. Reference: `CRM_OPERATIONS_API.md`. No payment processing. |
+| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables (D22), the catalogue and CMS tables (D23) and the CRM and operations tables (D24) are additive sections, each with one migration, applied by the database owner, **never by the API**. |
 | Website API | The existing Next.js routes (`/api/*`, legacy `/api/v1/*`) are **unchanged and still serve production traffic** (§16). |
 
 ## 2. Running it
@@ -224,6 +225,7 @@ Scopes are `GLOBAL`, `DEPARTMENT`, `CITY`, `EVENT` (from `staff_access_scopes`),
 - **Single resources:** call `AuthzService.assertScope(principal, key, resource)` after loading the resource. Out of scope gives `404` (existence is not revealed); an explicit deny gives `403`.
 - **Lists:** call `AuthzService.scopeFilter(principal, key)` and apply it **in the database query**.
 - **Creating into a scope:** when the caller names the scope themselves (for example an event's city), refuse an out-of-scope value with `403` and detail `OUT_OF_SCOPE`. Do not answer `404`, because the caller chose the city (D23.6).
+- **Record-based scopes** (CRM and operations, D24.5): each module states what `ASSIGNED_LEAD` and `OWNED_RECORD` mean for its records, with `scopeWhere()` from the crm module index (for example: a lead assigned to the caller, or a lead the caller created). Shared sub-records such as notes and files ask the owning module through the `CrmSubjects` registry instead of reading its tables (D24.10).
 
 **Content workflows** (events and CMS, D23):
 
@@ -265,7 +267,7 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 - The in-memory store is per process. Redis-backed storage arrives with the worker, before more than one API process runs.
 - **Client IP:** `TRUST_PROXY` defaults to `false`. Behind nginx on the same host set `loopback`; `true` is refused, because it would let clients spoof `X-Forwarded-For` (the RISK-S04 lesson).
 - JSON body limit: `BODY_LIMIT` (default `100kb`; over it is `413`).
-- Only JSON bodies are accepted, except for one route: `POST /api/v1/admin/media` takes the **raw image bytes** (`image/jpeg`, `image/png`, `image/webp` or `application/octet-stream`), up to `MEDIA_MAX_BYTES`. The service then reads the real type and dimensions from the bytes (`media/image-sniff.ts`). Add any new raw-body route to that exemption in `app.setup.ts` explicitly, never by widening the content-type rule.
+- Only JSON bodies are accepted, except for two routes, listed in `RAW_UPLOAD_ROUTES` in `app.setup.ts`. `POST /api/v1/admin/crm/attachments` takes a raw PDF or image the same way (D24.9). `POST /api/v1/admin/media` takes the **raw image bytes** (`image/jpeg`, `image/png`, `image/webp` or `application/octet-stream`), up to `MEDIA_MAX_BYTES`. The service then reads the real type and dimensions from the bytes (`media/image-sniff.ts`). Add any new raw-body route to that exemption in `app.setup.ts` explicitly, never by widening the content-type rule.
 - **Object storage:** modules store files through the `ObjectStorage` port (`OBJECT_STORAGE`, `src/infrastructure/storage/`), never the file system directly. The local-disk driver is for development; production refuses to start with `MEDIA_STORAGE=local` (D15, RISK-T16).
 
 ## 11. Security headers and CORS

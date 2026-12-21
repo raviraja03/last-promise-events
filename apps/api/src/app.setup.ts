@@ -8,7 +8,15 @@ import { ApiException } from "./common/http/api-exception.js";
 import { ErrorCode } from "./common/http/error-codes.js";
 import { resolveRequestId } from "./common/http/request-id.js";
 import type { AppConfig } from "./config/index.js";
+import { CRM_ATTACHMENT_CONTENT_TYPES, CRM_ATTACHMENT_UPLOAD_PATH } from "./modules/crm/index.js";
 import { MEDIA_UPLOAD_CONTENT_TYPES, MEDIA_UPLOAD_PATH } from "./modules/media/index.js";
+
+/** The only routes that take a raw (non-JSON) body: file uploads, whose bytes are verified by content. */
+const RAW_UPLOAD_ROUTES: readonly { readonly path: string; readonly types: readonly string[] }[] = [
+  { path: MEDIA_UPLOAD_PATH, types: MEDIA_UPLOAD_CONTENT_TYPES },
+  { path: CRM_ATTACHMENT_UPLOAD_PATH, types: CRM_ATTACHMENT_CONTENT_TYPES },
+];
+const RAW_UPLOAD_TYPES = [...new Set(RAW_UPLOAD_ROUTES.flatMap((route) => route.types))];
 import { DOCS_PATH, setupSwagger } from "./openapi.js";
 
 export const API_PREFIX = "api";
@@ -103,20 +111,21 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): IN
     );
   });
 
-  // JSON only: a body in any other format is refused before it is parsed. The one exception is the
-  // image upload route, which takes raw bytes (verified from their content by the media module).
+  // JSON only: a body in any other format is refused before it is parsed. The exceptions are the upload
+  // routes (media images, CRM attachments), which take raw bytes verified from their content.
   app.use((req: Request, _res: Response, next: NextFunction) => {
-    const imageUpload =
-      req.method === "POST" && req.path === MEDIA_UPLOAD_PATH && req.is(MEDIA_UPLOAD_CONTENT_TYPES) !== false;
-    if (BODY_METHODS.has(req.method) && hasBody(req) && !imageUpload && !req.is("application/json")) {
+    const upload =
+      req.method === "POST" &&
+      RAW_UPLOAD_ROUTES.some((route) => req.path === route.path && req.is([...route.types]) !== false);
+    if (BODY_METHODS.has(req.method) && hasBody(req) && !upload && !req.is("application/json")) {
       next(new ApiException(ErrorCode.UNSUPPORTED_MEDIA_TYPE));
       return;
     }
     next();
   });
   app.useBodyParser("json", { limit: config.http.bodyLimit });
-  // Reaches only the upload route: every other non-JSON body was refused above.
-  app.useBodyParser("raw", { type: MEDIA_UPLOAD_CONTENT_TYPES, limit: config.media.maxBytes });
+  // Reaches only the upload routes: every other non-JSON body was refused above.
+  app.useBodyParser("raw", { type: RAW_UPLOAD_TYPES, limit: config.media.maxBytes });
 
   app.setGlobalPrefix(API_PREFIX);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });

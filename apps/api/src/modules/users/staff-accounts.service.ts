@@ -157,6 +157,48 @@ export class StaffAccountsService {
       SELECT id::text AS id, status FROM staff_accounts WHERE id = ANY(${[...ids]}::uuid[]) ORDER BY id FOR UPDATE`;
   }
 
+  /** Active staff for assignment pickers (Phase 6): ID, name and e-mail only, by name. */
+  async activeDirectory(): Promise<{ id: string; fullName: string; email: string }[]> {
+    return this.prisma.client.staffAccount.findMany({
+      where: { status: "ACTIVE" },
+      select: { id: true, fullName: true, email: true },
+      orderBy: [{ fullName: "asc" }, { id: "asc" }],
+      take: 500,
+    });
+  }
+
+  /** True when every ID is an ACTIVE staff account (assignees, managers, team members). */
+  async allActive(ids: readonly string[], tx?: PrismaTx): Promise<boolean> {
+    const wanted = [...new Set(ids)];
+    if (wanted.length === 0) return true;
+    const found = await (tx ?? this.prisma.client).staffAccount.count({
+      where: { id: { in: wanted }, status: "ACTIVE" },
+    });
+    return found === wanted.length;
+  }
+
+  /** Display names for staff IDs (any status), for lists that show who is assigned or acted. */
+  async namesOf(ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
+    const wanted = [...new Set(ids.filter((id): id is string => typeof id === "string"))];
+    if (wanted.length === 0) return new Map();
+    const rows = await this.prisma.client.staffAccount.findMany({
+      where: { id: { in: wanted } },
+      select: { id: true, fullName: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.fullName]));
+  }
+
+  /** Audit rows with the acting staff member's name, for activity histories. */
+  async withActorNames<T extends { actorStaffId: string | null }>(
+    rows: readonly T[],
+  ): Promise<(T & { actorName: string | null })[]> {
+    const names = await this.namesOf(rows.map((row) => row.actorStaffId));
+    return rows.map((row) => ({
+      ...row,
+      actorName: row.actorStaffId ? (names.get(row.actorStaffId) ?? null) : null,
+    }));
+  }
+
   async bumpPermissionsVersion(ids: readonly string[]) {
     if (ids.length === 0) return;
     await this.prisma.client.staffAccount.updateMany({

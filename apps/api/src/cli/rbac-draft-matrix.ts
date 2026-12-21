@@ -5,10 +5,11 @@ import type { ScopeType } from "../modules/rbac/index.js";
  * founder approves it, the nine non-Super-Admin templates have no grants and their holders can do
  * nothing. Applied only by `seed:rbac-draft-matrix --apply` with the approval recorded.
  *
- * Covers the permissions that exist today: staff, roles and audit (Phase 4), and the event catalogue,
- * tickets configuration, media and CMS keys (Phase 5, D23: proposed, not approved). Bookings, payments,
- * refunds, CRM and check-in keys and any financial limits are added with their modules and need their
- * own approval; none are invented here.
+ * Covers the permissions that exist today: staff, roles and audit (Phase 4); the event catalogue,
+ * tickets configuration, media and CMS keys (Phase 5, D23); and the enquiries, CRM, proposals and
+ * operations keys (Phase 6, D24). Phases 5 and 6 are proposed, not approved. Bookings, payments, refunds
+ * and check-in keys and any financial limits are added with their modules and need their own approval;
+ * none are invented here.
  * Mirrors docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md; a test keeps the two in step.
  */
 export const DRAFT_MATRIX_STATUS = "DRAFT: awaiting founder approval (D9)";
@@ -41,6 +42,23 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "cms.read", scopeType: "GLOBAL" },
     { permissionKey: "cms.manage", scopeType: "GLOBAL" },
     { permissionKey: "cms.publish", scopeType: "GLOBAL" },
+    // Phase 6 (D24 proposal)
+    { permissionKey: "enquiries.read", scopeType: "GLOBAL" },
+    { permissionKey: "enquiries.manage", scopeType: "GLOBAL" },
+    { permissionKey: "enquiries.assign", scopeType: "GLOBAL" },
+    { permissionKey: "leads.read", scopeType: "GLOBAL" },
+    { permissionKey: "leads.create", scopeType: "GLOBAL" },
+    { permissionKey: "leads.update", scopeType: "GLOBAL" },
+    { permissionKey: "leads.assign", scopeType: "GLOBAL" },
+    { permissionKey: "customers.read", scopeType: "GLOBAL" },
+    { permissionKey: "customers.manage", scopeType: "GLOBAL" },
+    { permissionKey: "crm.tasks.manage", scopeType: "GLOBAL" },
+    { permissionKey: "proposals.read", scopeType: "GLOBAL" },
+    { permissionKey: "proposals.manage", scopeType: "GLOBAL" },
+    { permissionKey: "proposals.send", scopeType: "GLOBAL" },
+    { permissionKey: "operations.read", scopeType: "GLOBAL" },
+    { permissionKey: "operations.manage", scopeType: "GLOBAL" },
+    { permissionKey: "operations.incidents.report", scopeType: "GLOBAL" },
   ],
   event_manager: [
     { permissionKey: "rbac.users.read", scopeType: "DEPARTMENT" },
@@ -51,20 +69,54 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "events.publish", scopeType: "CITY" },
     { permissionKey: "tickets.manage", scopeType: "CITY" },
     { permissionKey: "media.upload", scopeType: "GLOBAL" },
+    // Phase 6 (D24 proposal)
+    { permissionKey: "operations.read", scopeType: "GLOBAL" },
+    { permissionKey: "operations.manage", scopeType: "OWNED_RECORD" },
+    { permissionKey: "operations.incidents.report", scopeType: "GLOBAL" },
   ],
   sales_manager: [
     { permissionKey: "rbac.users.read", scopeType: "DEPARTMENT" },
     // Phase 5 (D23 proposal)
     { permissionKey: "events.read", scopeType: "GLOBAL" },
+    // Phase 6 (D24 proposal)
+    { permissionKey: "enquiries.read", scopeType: "GLOBAL" },
+    { permissionKey: "enquiries.manage", scopeType: "GLOBAL" },
+    { permissionKey: "enquiries.assign", scopeType: "GLOBAL" },
+    { permissionKey: "leads.read", scopeType: "GLOBAL" },
+    { permissionKey: "leads.create", scopeType: "GLOBAL" },
+    { permissionKey: "leads.update", scopeType: "GLOBAL" },
+    { permissionKey: "leads.assign", scopeType: "GLOBAL" },
+    { permissionKey: "customers.read", scopeType: "GLOBAL" },
+    { permissionKey: "customers.manage", scopeType: "GLOBAL" },
+    { permissionKey: "crm.tasks.manage", scopeType: "GLOBAL" },
+    { permissionKey: "proposals.read", scopeType: "GLOBAL" },
+    { permissionKey: "proposals.manage", scopeType: "GLOBAL" },
+    { permissionKey: "proposals.send", scopeType: "GLOBAL" },
+    { permissionKey: "operations.read", scopeType: "GLOBAL" },
   ],
   sales_executive: [
     // Phase 5 (D23 proposal)
     { permissionKey: "events.read", scopeType: "GLOBAL" },
+    // Phase 6 (D24 proposal)
+    { permissionKey: "enquiries.read", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "enquiries.manage", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "leads.read", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "leads.create", scopeType: "GLOBAL" },
+    { permissionKey: "leads.update", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "customers.read", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "customers.manage", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "crm.tasks.manage", scopeType: "OWNED_RECORD" },
+    { permissionKey: "proposals.read", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "proposals.manage", scopeType: "ASSIGNED_LEAD" },
+    { permissionKey: "proposals.send", scopeType: "ASSIGNED_LEAD" },
   ],
   finance_manager: [
     { permissionKey: "rbac.users.read", scopeType: "DEPARTMENT" },
     // Phase 5 (D23 proposal)
     { permissionKey: "events.read", scopeType: "GLOBAL" },
+    // Phase 6 (D24 proposal)
+    { permissionKey: "proposals.read", scopeType: "GLOBAL" },
+    { permissionKey: "operations.read", scopeType: "GLOBAL" },
   ],
   marketing_manager: [
     { permissionKey: "rbac.users.read", scopeType: "DEPARTMENT" },
@@ -79,6 +131,8 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     // Phase 5 (D23 proposal)
     { permissionKey: "events.read", scopeType: "GLOBAL" },
     { permissionKey: "cms.read", scopeType: "GLOBAL" },
+    // Phase 6 (D24 proposal)
+    { permissionKey: "enquiries.read", scopeType: "GLOBAL" },
   ],
   check_in_staff: [
     // Phase 5 (D23 proposal)

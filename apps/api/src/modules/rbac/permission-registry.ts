@@ -6,6 +6,8 @@
  * before it exists. Keys are never renamed or reused: deprecate them instead.
  * Phase 4 (D22.6): rbac.* and audit.read. Phase 5 (D23): events.*, tickets.manage, catalogue.manage,
  * media.upload and cms.*, as named in the API plan §3.5 and the founder's Phase 5 brief.
+ * Phase 6 (D24): enquiries.*, leads.*, customers.*, crm.tasks.manage, proposals.* and operations.*,
+ * with ASSIGNED_LEAD and OWNED_RECORD scopes so a sales executive sees only their own records.
  * The default grants per role are NOT here: they await founder approval (D9; see
  * docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md).
  */
@@ -20,7 +22,7 @@ export interface PermissionDefinition {
   readonly riskLevel: RiskLevel;
   readonly description: string;
   /** Scope types that make sense for this permission (the grant editor offers only these). */
-  readonly scopes: readonly ("GLOBAL" | "DEPARTMENT" | "CITY" | "EVENT" | "OWNED_RECORD")[];
+  readonly scopes: readonly ("GLOBAL" | "DEPARTMENT" | "CITY" | "EVENT" | "ASSIGNED_LEAD" | "OWNED_RECORD")[];
 }
 
 function define(
@@ -115,6 +117,87 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
   ),
   define("cms.manage", "normal", "Create, edit and archive CMS content."),
   define("cms.publish", "high", "Publish and unpublish CMS content."),
+  // Phase 6: enquiries (the website's event_enquiries are the intake). ASSIGNED_LEAD = assigned to me.
+  define(
+    "enquiries.read",
+    "normal",
+    "View enquiries, their triage data, follow-ups, notes, files and activity.",
+    ["GLOBAL", "ASSIGNED_LEAD"],
+  ),
+  define(
+    "enquiries.manage",
+    "normal",
+    "Record enquiries taken by phone or in person; change status, priority and source; add notes, files and follow-ups; convert to a lead.",
+    ["GLOBAL", "ASSIGNED_LEAD"],
+  ),
+  define("enquiries.assign", "normal", "Assign enquiries to staff and take assignments away."),
+
+  // Phase 6: CRM. ASSIGNED_LEAD = the lead is assigned to me; OWNED_RECORD = I created it (customers: I own it).
+  define("leads.read", "normal", "View leads, the pipeline, requirements and lead activity.", [
+    "GLOBAL",
+    "ASSIGNED_LEAD",
+    "OWNED_RECORD",
+  ]),
+  define("leads.create", "normal", "Create leads, directly or by converting an enquiry."),
+  define(
+    "leads.update",
+    "normal",
+    "Edit leads, move them through the pipeline, mark them won or lost, and record requirements, notes and files.",
+    ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
+  ),
+  define("leads.assign", "normal", "Assign leads to staff and take assignments away."),
+  define(
+    "customers.read",
+    "high",
+    "View customer profiles (contact details), their leads and interaction history.",
+    ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
+  ),
+  define(
+    "customers.manage",
+    "high",
+    "Create and edit customer profiles, log interactions and merge duplicates.",
+    ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
+  ),
+  define(
+    "crm.tasks.manage",
+    "normal",
+    "Use the follow-up calendar: schedule, reschedule, complete and cancel follow-ups (OWNED_RECORD: my own).",
+    ["GLOBAL", "OWNED_RECORD"],
+  ),
+  define("proposals.read", "normal", "View proposals, their items and sent revisions.", [
+    "GLOBAL",
+    "ASSIGNED_LEAD",
+    "OWNED_RECORD",
+  ]),
+  define("proposals.manage", "normal", "Draft and edit proposals, revise them and withdraw them.", [
+    "GLOBAL",
+    "ASSIGNED_LEAD",
+    "OWNED_RECORD",
+  ]),
+  define(
+    "proposals.send",
+    "high",
+    "Mark proposals sent (freezing a revision) and record the customer's acceptance or rejection.",
+    ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
+  ),
+
+  // Phase 6: managed-event operations. OWNED_RECORD = I manage the project or am on its team.
+  define(
+    "operations.read",
+    "normal",
+    "View event projects: team, tasks, run sheet, schedule, budget, expenses, incidents and activity.",
+    ["GLOBAL", "OWNED_RECORD"],
+  ),
+  define(
+    "operations.manage",
+    "high",
+    "Create projects from won leads and run them: team, tasks, run sheet, budget, expenses and incidents.",
+    ["GLOBAL", "OWNED_RECORD"],
+  ),
+  define("operations.incidents.report", "normal", "Report incidents on an event project.", [
+    "GLOBAL",
+    "OWNED_RECORD",
+  ]),
 ];
 
 const BY_KEY = new Map(PERMISSIONS.map((permission) => [permission.key, permission]));

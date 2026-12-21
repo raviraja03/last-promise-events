@@ -72,6 +72,24 @@ export const navigation: readonly NavGroup[] = [
         description:
           "Create, schedule, price and publish events. Schedules and media are edited on each event.",
       },
+      {
+        label: "Operations",
+        href: "/operations",
+        permission: "operations.read",
+        description: "Managed-event projects: team, run sheet, schedule, budget and expenses.",
+      },
+      {
+        label: "Tasks",
+        href: "/operations/tasks",
+        permission: "operations.read",
+        description: "Project tasks across your events, with what is overdue.",
+      },
+      {
+        label: "Incidents",
+        href: "/operations/incidents",
+        permission: "operations.read",
+        description: "Incidents reported on projects, by severity and status.",
+      },
     ],
   },
   {
@@ -104,13 +122,13 @@ export const navigation: readonly NavGroup[] = [
     id: "enquiries",
     label: "Enquiries",
     icon: "inbox",
-    phase: 7,
+    phase: 6,
     items: [
       {
         label: "All enquiries",
         href: "/enquiries",
         permission: "enquiries.read",
-        description: "Incoming event enquiries from the website and apps.",
+        description: "Website and staff-taken enquiries: triage, assignment, follow-ups and conversion.",
       },
     ],
   },
@@ -118,19 +136,25 @@ export const navigation: readonly NavGroup[] = [
     id: "crm",
     label: "CRM",
     icon: "crm",
-    phase: 7,
+    phase: 6,
     items: [
       {
         label: "Leads",
         href: "/crm/leads",
-        permission: "crm.leads.read",
-        description: "Lead pipeline, assignment and follow-ups.",
+        permission: "leads.read",
+        description: "The lead pipeline board, assignment and requirements.",
       },
       {
         label: "Proposals",
         href: "/crm/proposals",
-        permission: "crm.proposals.read",
-        description: "Proposals, revisions and acceptance.",
+        permission: "proposals.read",
+        description: "Quotes, revisions and the customer's answer.",
+      },
+      {
+        label: "Follow-up calendar",
+        href: "/crm/follow-ups",
+        permission: "crm.tasks.manage",
+        description: "Follow-ups due on enquiries and leads.",
       },
     ],
   },
@@ -200,13 +224,13 @@ export const navigation: readonly NavGroup[] = [
     id: "customers",
     label: "Customers",
     icon: "customers",
-    phase: 7,
+    phase: 6,
     items: [
       {
         label: "Customers",
         href: "/customers",
         permission: "customers.read",
-        description: "Customer accounts, companies and history.",
+        description: "Customer profiles, duplicates and interaction history.",
       },
     ],
   },

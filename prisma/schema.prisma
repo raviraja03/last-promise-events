@@ -34,6 +34,8 @@ model EventEnquiry {
   createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
   activity               EnquiryActivity[]
+  /// Phase 6 (D24, apps/api): CRM triage data. A relation only: no column of this table changes.
+  crm                    EnquiryCrm?
 
   @@index([createdAt(sort: Desc)], map: "event_enquiries_created_at_idx")
   @@index([status, createdAt(sort: Desc)], map: "event_enquiries_status_created_at_idx")
@@ -1207,4 +1209,443 @@ model CmsTestimonial {
 
   @@index([status, sortOrder], map: "testimonials_status_idx")
   @@map("testimonials")
+}
+
+// ─── Release 1 enquiries, CRM and event operations (Phase 6, D24; owned by apps/api) ─────
+// Enquiries module: CRM triage data for the website's `event_enquiries` rows (which stay unchanged).
+// CRM module: customers, leads, requirements, interactions, notes, follow-ups, attachments, proposals.
+// Operations module: managed-event projects, team, tasks, run sheet, budget, expenses, incidents.
+// References between modules are plain UUID columns; their foreign keys are hand-written in the
+// migration, so no module reads another's tables through Prisma relations (ADR-004).
+// Statuses are VARCHAR + CHECK constraints (migration part 2), validated with zod. Money is BIGINT paise.
+
+/// Triage data the CRM keeps for a website enquiry (one row per enquiry, created on first CRM write).
+model EnquiryCrm {
+  enquiryId    String       @id @map("enquiry_id") @db.Uuid
+  /// WEBSITE | PHONE | EMAIL | WHATSAPP | WALK_IN | REFERRAL | SOCIAL | EVENT | OTHER
+  source       String       @default("WEBSITE") @db.VarChar(16)
+  sourceDetail String?      @map("source_detail") @db.VarChar(200)
+  assigneeId   String?      @map("assignee_id") @db.Uuid
+  assignedAt   DateTime?    @map("assigned_at") @db.Timestamptz(6)
+  /// The lead this enquiry became (crm_leads.id; FK in the migration).
+  leadId       String?      @unique @map("lead_id") @db.Uuid
+  closedReason String?      @map("closed_reason") @db.VarChar(500)
+  createdById  String?      @map("created_by_id") @db.Uuid
+  version      Int          @default(1)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  enquiry      EventEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+
+  @@index([assigneeId], map: "enquiry_crm_assignee_idx")
+  @@index([source], map: "enquiry_crm_source_idx")
+  @@map("enquiry_crm")
+}
+
+/// A customer profile: a person or company the business deals with. Duplicates are detected on
+/// normalised email and phone; a merged profile points at the one it was merged into.
+model CrmCustomer {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// INDIVIDUAL | COMPANY
+  kind            String           @default("INDIVIDUAL") @db.VarChar(12)
+  fullName        String           @map("full_name") @db.VarChar(160)
+  companyName     String?          @map("company_name") @db.VarChar(180)
+  email           String?          @db.VarChar(320)
+  emailNormalized String?          @map("email_normalized") @db.VarChar(320)
+  /// E.164, e.g. +919876543210
+  phone           String?          @db.VarChar(16)
+  city            String?          @db.VarChar(120)
+  /// ACTIVE | MERGED
+  status          String           @default("ACTIVE") @db.VarChar(8)
+  mergedIntoId    String?          @map("merged_into_id") @db.Uuid
+  ownerId         String?          @map("owner_id") @db.Uuid
+  createdById     String?          @map("created_by_id") @db.Uuid
+  version         Int              @default(1)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  leads           CrmLead[]
+  interactions    CrmInteraction[]
+
+  @@index([emailNormalized], map: "crm_customers_email_idx")
+  @@index([phone], map: "crm_customers_phone_idx")
+  @@index([ownerId], map: "crm_customers_owner_idx")
+  @@index([status, fullName], map: "crm_customers_status_name_idx")
+  @@map("crm_customers")
+}
+
+/// A sales opportunity for a managed event. Created from a qualified enquiry or directly.
+model CrmLead {
+  id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title           String                @db.VarChar(160)
+  customerId      String                @map("customer_id") @db.Uuid
+  /// The enquiry it came from (event_enquiries.id; FK in the migration).
+  enquiryId       String?               @unique @map("enquiry_id") @db.Uuid
+  /// NEW | CONTACTED | QUALIFIED | PROPOSAL | NEGOTIATION | WON | LOST
+  stage           String                @default("NEW") @db.VarChar(12)
+  source          String                @default("OTHER") @db.VarChar(16)
+  sourceDetail    String?               @map("source_detail") @db.VarChar(200)
+  assigneeId      String?               @map("assignee_id") @db.Uuid
+  assignedAt      DateTime?             @map("assigned_at") @db.Timestamptz(6)
+  eventType       String?               @map("event_type") @db.VarChar(120)
+  eventDate       DateTime?             @map("event_date") @db.Date
+  city            String?               @db.VarChar(120)
+  guestCount      Int?                  @map("guest_count")
+  budgetMinor     BigInt?               @map("budget_minor")
+  expectedCloseOn DateTime?             @map("expected_close_on") @db.Date
+  lostReason      String?               @map("lost_reason") @db.VarChar(500)
+  wonAt           DateTime?             @map("won_at") @db.Timestamptz(6)
+  lostAt          DateTime?             @map("lost_at") @db.Timestamptz(6)
+  createdById     String?               @map("created_by_id") @db.Uuid
+  updatedById     String?               @map("updated_by_id") @db.Uuid
+  version         Int                   @default(1)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer        CrmCustomer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  stageHistory    CrmLeadStageHistory[]
+  requirements    CrmRequirement[]
+  interactions    CrmInteraction[]
+  proposals       CrmProposal[]
+
+  @@index([assigneeId, stage, updatedAt(sort: Desc)], map: "crm_leads_assignee_stage_idx")
+  @@index([stage, updatedAt(sort: Desc)], map: "crm_leads_stage_idx")
+  @@index([customerId], map: "crm_leads_customer_idx")
+  @@map("crm_leads")
+}
+
+model CrmLeadStageHistory {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId    String   @map("lead_id") @db.Uuid
+  fromStage String?  @map("from_stage") @db.VarChar(12)
+  toStage   String   @map("to_stage") @db.VarChar(12)
+  reason    String?  @db.VarChar(500)
+  actorId   String?  @map("actor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lead      CrmLead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt], map: "crm_lead_stage_history_lead_idx")
+  @@map("crm_lead_stage_history")
+}
+
+/// Event requirements collected for a lead (carried into its project).
+model CrmRequirement {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId      String   @map("lead_id") @db.Uuid
+  /// VENUE | CATERING | DECOR | AV | ENTERTAINMENT | PHOTOGRAPHY | LOGISTICS | STAFFING | GUEST_MANAGEMENT | OTHER
+  category    String   @db.VarChar(20)
+  description String   @db.VarChar(1000)
+  quantity    Int?
+  /// OPEN | CONFIRMED | NOT_NEEDED
+  status      String   @default("OPEN") @db.VarChar(12)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lead        CrmLead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, sortOrder], map: "crm_requirements_lead_idx")
+  @@map("crm_requirements")
+}
+
+/// Customer interaction history: calls, emails, meetings and messages, optionally about a lead.
+model CrmInteraction {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String      @map("customer_id") @db.Uuid
+  leadId     String?     @map("lead_id") @db.Uuid
+  /// CALL | EMAIL | MEETING | WHATSAPP | SITE_VISIT | OTHER
+  kind       String      @db.VarChar(12)
+  /// INBOUND | OUTBOUND
+  direction  String      @db.VarChar(8)
+  summary    String      @db.VarChar(2000)
+  occurredAt DateTime    @map("occurred_at") @db.Timestamptz(6)
+  staffId    String?     @map("staff_id") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  customer   CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  lead       CrmLead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, occurredAt(sort: Desc)], map: "crm_interactions_customer_idx")
+  @@index([leadId, occurredAt(sort: Desc)], map: "crm_interactions_lead_idx")
+  @@map("crm_interactions")
+}
+
+/// Internal notes on an enquiry, lead, customer or project (never shown to customers).
+model CrmNote {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// enquiry | lead | customer | project
+  subjectType String   @map("subject_type") @db.VarChar(10)
+  subjectId   String   @map("subject_id") @db.Uuid
+  body        String   @db.VarChar(5000)
+  authorId    String?  @map("author_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([subjectType, subjectId, createdAt(sort: Desc)], map: "crm_notes_subject_idx")
+  @@map("crm_notes")
+}
+
+/// A scheduled follow-up on an enquiry or lead, owned by one staff member (the follow-up calendar).
+model CrmFollowUp {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectType  String    @map("subject_type") @db.VarChar(10)
+  subjectId    String    @map("subject_id") @db.Uuid
+  /// Shown in the calendar without reading the subject's module.
+  subjectLabel String    @map("subject_label") @db.VarChar(200)
+  title        String    @db.VarChar(160)
+  notes        String?   @db.VarChar(1000)
+  dueAt        DateTime  @map("due_at") @db.Timestamptz(6)
+  assigneeId   String    @map("assignee_id") @db.Uuid
+  /// OPEN | DONE | CANCELLED
+  status       String    @default("OPEN") @db.VarChar(10)
+  outcome      String?   @db.VarChar(1000)
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdById  String?   @map("created_by_id") @db.Uuid
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([assigneeId, status, dueAt], map: "crm_follow_ups_assignee_idx")
+  @@index([subjectType, subjectId, dueAt], map: "crm_follow_ups_subject_idx")
+  @@index([status, dueAt], map: "crm_follow_ups_status_due_idx")
+  @@map("crm_follow_ups")
+}
+
+/// A private document attached to an enquiry, lead or project (stored through the ObjectStorage port,
+/// served only to staff who may see the subject).
+model CrmAttachment {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectType  String   @map("subject_type") @db.VarChar(10)
+  subjectId    String   @map("subject_id") @db.Uuid
+  storageKey   String   @unique @map("storage_key") @db.VarChar(200)
+  mimeType     String   @map("mime_type") @db.VarChar(40)
+  byteSize     Int      @map("byte_size")
+  sha256       String   @db.Char(64)
+  originalName String   @map("original_name") @db.VarChar(200)
+  uploadedById String?  @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([subjectType, subjectId, createdAt(sort: Desc)], map: "crm_attachments_subject_idx")
+  @@map("crm_attachments")
+}
+
+/// A quote for a lead. Items are edited while DRAFT; sending freezes a numbered revision.
+model CrmProposal {
+  id            String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId        String                @map("lead_id") @db.Uuid
+  number        Int
+  title         String                @db.VarChar(160)
+  /// DRAFT | SENT | ACCEPTED | REJECTED | WITHDRAWN
+  status        String                @default("DRAFT") @db.VarChar(10)
+  revision      Int                   @default(1)
+  validUntil    DateTime?             @map("valid_until") @db.Date
+  introduction  String?               @db.VarChar(5000)
+  terms         String?               @db.VarChar(5000)
+  subtotalMinor BigInt                @default(0) @map("subtotal_minor")
+  taxMinor      BigInt                @default(0) @map("tax_minor")
+  totalMinor    BigInt                @default(0) @map("total_minor")
+  currency      String                @default("INR") @db.Char(3)
+  sentAt        DateTime?             @map("sent_at") @db.Timestamptz(6)
+  decidedAt     DateTime?             @map("decided_at") @db.Timestamptz(6)
+  decisionNote  String?               @map("decision_note") @db.VarChar(1000)
+  createdById   String?               @map("created_by_id") @db.Uuid
+  updatedById   String?               @map("updated_by_id") @db.Uuid
+  version       Int                   @default(1)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lead          CrmLead               @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  items         CrmProposalItem[]
+  revisions     CrmProposalRevision[]
+
+  @@unique([leadId, number], map: "crm_proposals_lead_number_key")
+  @@index([status, updatedAt(sort: Desc)], map: "crm_proposals_status_idx")
+  @@map("crm_proposals")
+}
+
+model CrmProposalItem {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposalId     String      @map("proposal_id") @db.Uuid
+  description    String      @db.VarChar(300)
+  quantity       Int
+  unitPriceMinor BigInt      @map("unit_price_minor")
+  /// Tax rate in basis points entered by staff (1800 = 18%); no default rate is assumed.
+  taxRateBp      Int         @map("tax_rate_bp")
+  sortOrder      Int         @default(0) @map("sort_order")
+  proposal       CrmProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@index([proposalId, sortOrder], map: "crm_proposal_items_proposal_idx")
+  @@map("crm_proposal_items")
+}
+
+/// An immutable snapshot of a proposal as sent (items and totals).
+model CrmProposalRevision {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposalId    String      @map("proposal_id") @db.Uuid
+  revision      Int
+  snapshot      Json
+  subtotalMinor BigInt      @map("subtotal_minor")
+  taxMinor      BigInt      @map("tax_minor")
+  totalMinor    BigInt      @map("total_minor")
+  sentAt        DateTime    @default(now()) @map("sent_at") @db.Timestamptz(6)
+  sentById      String?     @map("sent_by_id") @db.Uuid
+  proposal      CrmProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@unique([proposalId, revision], map: "crm_proposal_revisions_key")
+  @@map("crm_proposal_revisions")
+}
+
+/// A managed event being delivered, created from a won lead.
+model EventProject {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String            @db.VarChar(160)
+  /// crm_leads.id and crm_customers.id (FKs in the migration).
+  leadId          String            @unique @map("lead_id") @db.Uuid
+  customerId      String            @map("customer_id") @db.Uuid
+  managerId       String?           @map("manager_id") @db.Uuid
+  /// PLANNING | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED
+  status          String            @default("PLANNING") @db.VarChar(12)
+  startsAt        DateTime?         @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime?         @map("ends_at") @db.Timestamptz(6)
+  venue           String?           @db.VarChar(200)
+  city            String?           @db.VarChar(120)
+  guestCount      Int?              @map("guest_count")
+  summary         String?           @db.VarChar(2000)
+  cancelledReason String?           @map("cancelled_reason") @db.VarChar(500)
+  completedAt     DateTime?         @map("completed_at") @db.Timestamptz(6)
+  createdById     String?           @map("created_by_id") @db.Uuid
+  updatedById     String?           @map("updated_by_id") @db.Uuid
+  version         Int               @default(1)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  members         ProjectMember[]
+  tasks           ProjectTask[]
+  runSheet        RunSheetItem[]
+  budgetLines     BudgetLine[]
+  expenses        ProjectExpense[]
+  incidents       ProjectIncident[]
+
+  @@index([managerId, status], map: "event_projects_manager_idx")
+  @@index([status, startsAt], map: "event_projects_status_start_idx")
+  @@map("event_projects")
+}
+
+model ProjectMember {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String       @map("project_id") @db.Uuid
+  staffId   String       @map("staff_id") @db.Uuid
+  role      String?      @db.VarChar(80)
+  addedAt   DateTime     @default(now()) @map("added_at") @db.Timestamptz(6)
+  project   EventProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, staffId], map: "project_members_key")
+  @@index([staffId], map: "project_members_staff_idx")
+  @@map("project_members")
+}
+
+model ProjectTask {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String       @map("project_id") @db.Uuid
+  title       String       @db.VarChar(160)
+  description String?      @db.VarChar(2000)
+  assigneeId  String?      @map("assignee_id") @db.Uuid
+  dueAt       DateTime?    @map("due_at") @db.Timestamptz(6)
+  /// LOW | MEDIUM | HIGH | URGENT
+  priority    String       @default("MEDIUM") @db.VarChar(8)
+  /// TODO | IN_PROGRESS | BLOCKED | DONE | CANCELLED
+  status      String       @default("TODO") @db.VarChar(12)
+  completedAt DateTime?    @map("completed_at") @db.Timestamptz(6)
+  createdById String?      @map("created_by_id") @db.Uuid
+  version     Int          @default(1)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project     EventProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status, dueAt], map: "project_tasks_project_idx")
+  @@index([assigneeId, status, dueAt], map: "project_tasks_assignee_idx")
+  @@map("project_tasks")
+}
+
+/// Run sheet cues (event day) and operational schedule milestones (planning to teardown).
+model RunSheetItem {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String       @map("project_id") @db.Uuid
+  /// MILESTONE | CUE
+  kind      String       @db.VarChar(10)
+  startsAt  DateTime     @map("starts_at") @db.Timestamptz(6)
+  endsAt    DateTime?    @map("ends_at") @db.Timestamptz(6)
+  title     String       @db.VarChar(160)
+  location  String?      @db.VarChar(160)
+  ownerId   String?      @map("owner_id") @db.Uuid
+  notes     String?      @db.VarChar(1000)
+  done      Boolean      @default(false)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project   EventProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, kind, startsAt], map: "run_sheet_items_project_idx")
+  @@map("run_sheet_items")
+}
+
+/// A budget estimate line for a project.
+model BudgetLine {
+  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId     String           @map("project_id") @db.Uuid
+  /// Same set as crm_requirements.category (VENUE ... GUEST_MANAGEMENT | OTHER) so budget and spend line up.
+  category      String           @db.VarChar(20)
+  description   String           @db.VarChar(300)
+  estimateMinor BigInt           @map("estimate_minor")
+  sortOrder     Int              @default(0) @map("sort_order")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project       EventProject     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  expenses      ProjectExpense[]
+
+  @@index([projectId, sortOrder], map: "budget_lines_project_idx")
+  @@map("budget_lines")
+}
+
+/// An expense record (foundation: no approval, payment or reimbursement yet). Voided, never deleted.
+model ProjectExpense {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId    String       @map("project_id") @db.Uuid
+  budgetLineId String?      @map("budget_line_id") @db.Uuid
+  /// Same set as crm_requirements.category (VENUE ... GUEST_MANAGEMENT | OTHER) so budget and spend line up.
+  category     String       @db.VarChar(20)
+  description  String       @db.VarChar(300)
+  amountMinor  BigInt       @map("amount_minor")
+  incurredOn   DateTime     @map("incurred_on") @db.Date
+  vendorName   String?      @map("vendor_name") @db.VarChar(160)
+  invoiceRef   String?      @map("invoice_ref") @db.VarChar(80)
+  /// RECORDED | VOID
+  status       String       @default("RECORDED") @db.VarChar(8)
+  voidReason   String?      @map("void_reason") @db.VarChar(500)
+  recordedById String?      @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project      EventProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  budgetLine   BudgetLine?  @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, incurredOn], map: "project_expenses_project_idx")
+  @@map("project_expenses")
+}
+
+model ProjectIncident {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId    String       @map("project_id") @db.Uuid
+  title        String       @db.VarChar(160)
+  description  String       @db.VarChar(5000)
+  /// SAFETY | MEDICAL | SECURITY | VENDOR | GUEST | EQUIPMENT | WEATHER | OTHER
+  category     String       @db.VarChar(10)
+  /// LOW | MEDIUM | HIGH | CRITICAL
+  severity     String       @db.VarChar(8)
+  /// OPEN | INVESTIGATING | RESOLVED | CLOSED
+  status       String       @default("OPEN") @db.VarChar(14)
+  occurredAt   DateTime     @map("occurred_at") @db.Timestamptz(6)
+  location     String?      @db.VarChar(160)
+  reportedById String?      @map("reported_by_id") @db.Uuid
+  assigneeId   String?      @map("assignee_id") @db.Uuid
+  resolution   String?      @db.VarChar(5000)
+  resolvedAt   DateTime?    @map("resolved_at") @db.Timestamptz(6)
+  version      Int          @default(1)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  project      EventProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status, occurredAt(sort: Desc)], map: "project_incidents_project_idx")
+  @@index([status, severity], map: "project_incidents_status_idx")
+  @@map("project_incidents")
 }

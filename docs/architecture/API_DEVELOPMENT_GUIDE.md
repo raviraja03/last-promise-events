@@ -11,12 +11,13 @@ This guide is the contract for everyone who adds code to `apps/api`. It turns TR
 | Area | State |
 |---|---|
 | Runtime | NestJS 12.7 on Express 5, Node ≥ 24.7 (built-in Argon2id), TypeScript compiled by `tsc` to ESM (`module: nodenext`). No Nest CLI, no Jest. |
-| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac`, `audit`, `catalogue`, `events`, `media`, `cms`, `enquiries`, `crm`, `operations`, `bookings` and `payments` have routes; the other 5 are empty boundaries. |
+| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac`, `audit`, `catalogue`, `events`, `media`, `cms`, `enquiries`, `crm`, `operations`, `bookings`, `payments` and `tickets` have routes; the other 4 are empty boundaries. |
 | Auth | **Staff authentication and RBAC are built (D22).** Sign-in, MFA, sessions, invitations, roles, overrides, scopes and audit (§8). Customer sign-in is not ported yet (D8). |
 | Catalogue and CMS | **Built (D23).** Cities, categories, tags, venues, media library, events with schedule, gallery, ticket types and a review and publish workflow, CMS pages, banners, FAQs and testimonials, and a read-only public API. Reference: `CATALOGUE_CMS_API.md`. Ticket types also show held, sold and available seats (D25). |
 | Enquiries, CRM and operations | **Built (D24).** Enquiry triage, assignment and conversion; customer profiles with duplicate detection and merge; the lead pipeline; proposals with revisions; notes, follow-ups and private files; managed-event projects with team, tasks, run sheet, budget, expenses and incidents. Reference: `CRM_OPERATIONS_API.md`. No payment processing. |
 | Bookings and payments | **Built in test mode (D25).** Guest and staff bookings with seat holds, expiry and cancellation; a payment gateway port with a **fake gateway only**; signed, idempotent webhooks; reconciliation and issues. Totals are base prices (fee and GST 0, provisional). No real gateway (D6), fees, GST or refunds (D11). Reference: `BOOKINGS_PAYMENTS_API.md`. |
-| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables (D22), the catalogue and CMS tables (D23), the CRM and operations tables (D24) and the booking and payment tables (D25) are additive sections, each with one migration, applied by the database owner, **never by the API**. |
+| Tickets and check-in | **Built (D26).** One ticket per seat, issued when a booking is confirmed. QR codes hold an opaque 256-bit token, stored only as a hash. Staff can cancel, reissue and show QR codes (audited). The gate check-in API is online only, with a 4-hour window, single admission, a log of every scan, undo, and attendance reports. Reference: `TICKETING_CHECKIN_API.md`. |
+| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables (D22), the catalogue and CMS tables (D23), the CRM and operations tables (D24), the booking and payment tables (D25) and the ticket and check-in tables (D26) are additive sections, each with one migration, applied by the database owner, **never by the API**. |
 | Website API | The existing Next.js routes (`/api/*`, legacy `/api/v1/*`) are **unchanged and still serve production traffic** (§16). |
 
 ## 2. Running it
@@ -244,7 +245,7 @@ Scopes are `GLOBAL`, `DEPARTMENT`, `CITY`, `EVENT` (from `staff_access_scopes`),
 - Every mutation needs a `reason` (5–500 characters) and writes an `admin_audit_logs` row in the same transaction.
 - After commit the service publishes `staff.access-changed`. The `auth` module then revokes the affected sessions, and `users` bumps `permissions_version`.
 
-**Permission keys:** `<module>.<action>` or `<module>.<resource>.<action>`, lower-case with underscores inside a segment (for example `tickets.check_in`), no wildcards.
+**Permission keys:** `<module>.<action>` or `<module>.<resource>.<action>`, lower-case with underscores inside a segment (for example `rbac.users.mfa_reset`), no wildcards.
 
 - Keys are validated when the decorator is evaluated.
 - Add a key to the registry in the same change as the first route that requires it; that is when `npm run seed:rbac` syncs it.
@@ -262,6 +263,8 @@ Scopes are `GLOBAL`, `DEPARTMENT`, `CITY`, `EVENT` (from `staff_access_scopes`),
 POSTs for checkout, payment, refund, coupon redemption and check-in require an `Idempotency-Key` header (UUID). Without it they return `400 IDEMPOTENCY_KEY_REQUIRED`. The first response is stored per (key, principal, route) and replayed for retries with the same body; a reused key with a different body is `409 CONFLICT`. Other writes should be naturally idempotent where possible.
 
 **Built so far (D25.5):** booking creation. The key is kept on the booking itself as SHA-256 over channel, caller and key, beside a hash of the normalised request: a retry returns the same booking (`replayed: true`), and a reused key with another request is `409 CONFLICT` with detail `IDEMPOTENCY_KEY_REUSED`. Staff forms send the key in the body (`idempotencyKey`), one per rendered form. Gateway webhooks are idempotent on the gateway's event ID. A general store for refunds and check-in comes with those modules.
+
+**Check-in (D26.4):** scans take no key. A repeated scan cannot admit twice: it is answered `DUPLICATE` and logged, so the gate scanner may retry freely.
 
 ## 10. Rate limiting, proxies and limits
 
@@ -324,7 +327,9 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 | Step-up re-authentication, CSRF token in admin-web | D22.12–13, RISK-S13: with the first financial actions. |
 | Concurrency tests on real PostgreSQL | CI (Milestone 1.9), RISK-T14. |
 | Redis (rate-limit store, queues) | With `apps/worker` (Milestone 1.5). |
-| Idempotency store | Bookings keep their key on the order (D25.5); a general store comes with refunds and check-in. |
+| Idempotency store | Bookings keep their key on the order (D25.5), and ticket issuing is idempotent per order (D26). A general store comes with refunds. |
+| Offline check-in | Not approved (D10, D26). The online scanner has a paper fallback (RISK-QR05). |
+| QR secret rotation | RISK-QR06: changing `TICKET_QR_SECRET` voids every issued code; a grace-period rotation is not built. |
 | Real payment gateway | D6. Only the fake gateway exists, and production refuses it. Add a provider behind `PaymentProvider` (`src/modules/payments/payment-provider.ts`) and its webhook path in `PAYMENT_WEBHOOK_PATHS`. |
 | Fees, GST, refunds | D11, after the CA review. Bookings record fee and GST as 0 and mark totals provisional. |
 | Scheduled reconciliation and alerts | RISK-T03: reconciliation runs on demand today. |

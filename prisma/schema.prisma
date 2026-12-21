@@ -1851,3 +1851,68 @@ model ReconciliationIssue {
   @@index([status, detectedAt(sort: Desc)], map: "reconciliation_issues_status_idx")
   @@map("reconciliation_issues")
 }
+
+// ─── Phase 8 (D26): issued tickets and check-in (owned by apps/api) ──────────────────────────────────
+// Cross-module links (booking, event, ticket type, staff) are plain IDs with foreign keys written in the
+// migration, not Prisma relations (ADR-004).
+
+/// One admission: a seat of a confirmed booking. The QR code carries a token derived from the ticket's
+/// ID and token version under a server secret; only its SHA-256 is stored.
+model Ticket {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// LPB-XXXXXXXX-NN: printed under the QR code and typed at the gate when a code will not scan.
+  number          String    @unique @db.VarChar(16)
+  orderId         String    @map("order_id") @db.Uuid
+  orderReference  String    @map("order_reference") @db.VarChar(20)
+  eventId         String    @map("event_id") @db.Uuid
+  ticketTypeId    String    @map("ticket_type_id") @db.Uuid
+  ticketTypeName  String    @map("ticket_type_name") @db.VarChar(80)
+  /// The booking's buyer (no attendee names in D26).
+  holderName      String    @map("holder_name") @db.VarChar(160)
+  /// VALID | CHECKED_IN | CANCELLED
+  status          String    @db.VarChar(12)
+  /// SHA-256 (hex) of the current QR token.
+  tokenHash       String    @unique @map("token_hash") @db.VarChar(64)
+  /// Bumped on reissue: the old QR code stops working.
+  tokenVersion    Int       @default(1) @map("token_version")
+  issuedAt        DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  checkedInAt     DateTime? @map("checked_in_at") @db.Timestamptz(6)
+  checkedInById   String?   @map("checked_in_by_id") @db.Uuid
+  cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  /// Null when the system voided it (the booking was cancelled).
+  cancelledById   String?   @map("cancelled_by_id") @db.Uuid
+  cancelReason    String?   @map("cancel_reason") @db.VarChar(500)
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  checkIns        CheckIn[]
+
+  @@index([eventId, status], map: "tickets_event_status_idx")
+  @@index([orderId], map: "tickets_order_idx")
+  @@index([eventId, checkedInAt], map: "tickets_event_checked_in_idx")
+  @@map("tickets")
+}
+
+/// Every scan or manual entry at the gate, admitted or refused: the attendance record and check-in log.
+model CheckIn {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Null when the code matched no ticket.
+  ticketId    String?   @map("ticket_id") @db.Uuid
+  /// The event the staff member was checking in for.
+  eventId     String    @map("event_id") @db.Uuid
+  staffId     String    @map("staff_id") @db.Uuid
+  /// ADMITTED | DUPLICATE | CANCELLED | WRONG_EVENT | NOT_OPEN | CLOSED | INVALID
+  result      String    @db.VarChar(12)
+  /// SCAN | MANUAL
+  method      String    @db.VarChar(6)
+  undoneAt    DateTime? @map("undone_at") @db.Timestamptz(6)
+  undoneById  String?   @map("undone_by_id") @db.Uuid
+  undoReason  String?   @map("undo_reason") @db.VarChar(500)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  ticket      Ticket?   @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, createdAt(sort: Desc)], map: "check_ins_event_created_idx")
+  @@index([ticketId], map: "check_ins_ticket_idx")
+  @@index([staffId, createdAt(sort: Desc)], map: "check_ins_staff_idx")
+  @@map("check_ins")
+}

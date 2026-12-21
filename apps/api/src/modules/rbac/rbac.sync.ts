@@ -13,6 +13,12 @@ export interface SyncSummary {
  * deprecated, never deleted) and creates any missing role template. Existing roles are never changed,
  * so an administrator's edits survive. No grants are seeded (D9).
  */
+/**
+ * One upsert per registry key, one round trip each: the default 5 s interactive-transaction limit is too
+ * tight once the registry grows and the database is remote or busy. Seeding is rare and idempotent.
+ */
+const SYNC_TRANSACTION = { maxWait: 10_000, timeout: 60_000 } as const;
+
 export async function syncRbacRegistry(prisma: PrismaClient): Promise<SyncSummary> {
   return prisma.$transaction(async (tx) => {
     const now = new Date();
@@ -51,5 +57,5 @@ export async function syncRbacRegistry(prisma: PrismaClient): Promise<SyncSummar
       rolesCreated += 1;
     }
     return { permissionsUpserted: PERMISSIONS.length, permissionsDeprecated: deprecated.count, rolesCreated };
-  });
+  }, SYNC_TRANSACTION);
 }

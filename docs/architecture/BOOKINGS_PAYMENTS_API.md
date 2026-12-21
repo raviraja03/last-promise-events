@@ -4,7 +4,9 @@ This is the reference for the booking, seat-hold and payment routes added in Pha
 
 **Test mode only.** The payment gateway (D6) and fees, GST and refunds (D11, which needs a CA review) are not decided. By founder instruction this phase uses a **fake gateway**, totals are **base ticket prices** with fee and GST recorded as zero and marked provisional, and there are **no refunds**. Production refuses to start with the fake gateway, so nothing here can take real money.
 
-**Not included:** a real gateway (Razorpay), fees, GST, refunds, coupons, issued tickets and QR codes, buyer e-mails, customer accounts (D8) and check-in.
+**Not included:** a real gateway (Razorpay), fees, GST, refunds, coupons, buyer e-mails and customer accounts (D8).
+
+**Since Phase 8 (D26):** a confirmed booking issues one ticket per seat in the same transaction, and buyers fetch them with `GET /public/bookings/{reference}/tickets`. Cancelling a free booking cancels its tickets, and is refused once one has been used. The staff booking detail lists the tickets. See `TICKETING_CHECKIN_API.md`.
 
 ## 1. The flow
 

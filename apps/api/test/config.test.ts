@@ -9,6 +9,7 @@ const PRODUCTION_READY_EXCEPT_PROVIDERS = {
   STAFF_AUTH_SECRET: "s".repeat(48),
   STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
   ADMIN_WEB_BASE_URL: "https://admin.example.com",
+  TICKET_QR_SECRET: "t".repeat(40),
 };
 
 function problemsOf(env: Record<string, string>): readonly string[] {
@@ -44,6 +45,7 @@ describe("configuration", () => {
     assert.deepEqual(problemsOf({ NODE_ENV: "production" }), [
       "STAFF_AUTH_SECRET: is required in production",
       "STAFF_MFA_ENCRYPTION_KEY: is required in production",
+      "TICKET_QR_SECRET: is required in production",
       "EMAIL_TRANSPORT: dev-outbox is refused in production; configure an email provider first (D7)",
       "MEDIA_STORAGE: local storage is refused in production; configure S3 storage first (D15)",
       "PAYMENT_PROVIDER: the fake gateway is refused in production; configure the approved gateway first (D6)",
@@ -135,6 +137,16 @@ describe("configuration", () => {
     assert.equal(problemsOf({ PAYMENT_FAKE_WEBHOOK_SECRET: "short" }).length, 1);
     assert.equal(problemsOf({ BOOKING_HOLD_MINUTES: "0" }).length, 1);
     assert.equal(problemsOf({ BOOKING_HOLD_MINUTES: "61" }).length, 1);
+  });
+
+  it("configures the ticket QR secret (D26): its own secret, generated per process outside production", () => {
+    const defaults = loadConfig({});
+    assert.deepEqual(defaults.tickets.ephemeralSecrets, ["TICKET_QR_SECRET"]);
+    assert.ok(defaults.tickets.qrSecret.length >= 32);
+    const set = loadConfig({ TICKET_QR_SECRET: "q".repeat(40) });
+    assert.equal(set.tickets.qrSecret, "q".repeat(40));
+    assert.deepEqual(set.tickets.ephemeralSecrets, []);
+    assert.equal(problemsOf({ TICKET_QR_SECRET: "short" }).length, 1);
   });
 
   it("validates numeric and size limits", () => {

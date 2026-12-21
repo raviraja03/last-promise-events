@@ -9,6 +9,8 @@
  * Phase 6 (D24): enquiries.*, leads.*, customers.*, crm.tasks.manage, proposals.* and operations.*,
  * with ASSIGNED_LEAD and OWNED_RECORD scopes so a sales executive sees only their own records.
  * Phase 7 (D25): bookings.* (by event: GLOBAL, CITY, EVENT) and payments.* (GLOBAL only, for finance).
+ * Phase 8 (D26): tickets.read, tickets.qr.view, tickets.cancel and checkin.* (by event), so gate staff
+ * can be limited to the events they work.
  * The default grants per role are NOT here: they await founder approval (D9; see
  * docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md).
  */
@@ -229,6 +231,42 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
     "critical",
     "Run reconciliation against the gateway and resolve reconciliation issues.",
     ["GLOBAL"],
+  ),
+  // ─── Phase 8 (D26) ───────────────────────────────────────────────────────────────────────────────
+  define(
+    "tickets.read",
+    "normal",
+    "View issued tickets for events in scope: number, holder, type and status (not the QR code).",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define(
+    "tickets.qr.view",
+    "high",
+    "Show a ticket's QR code, to hand it to the buyer. Anyone holding the code can enter the event.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define(
+    "tickets.cancel",
+    "high",
+    "Void a ticket (no refund, the seat stays sold) or reissue it with a new QR code, for events in scope.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define(
+    "checkin.scan",
+    "normal",
+    "Check tickets in at the gate (scan or ticket number) for events in scope.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define("checkin.undo", "high", "Undo a check-in made by mistake, with a reason, for events in scope.", [
+    "GLOBAL",
+    "CITY",
+    "EVENT",
+  ]),
+  define(
+    "checkin.read",
+    "normal",
+    "View attendance dashboards, check-in logs and event check-in reports for events in scope.",
+    ["GLOBAL", "CITY", "EVENT"],
   ),
 ];
 

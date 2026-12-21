@@ -13,10 +13,11 @@ const baseHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "no-referrer" },
-  // camera=(self) is added in Phase 6 for the browser check-in scanner (C5); nothing needs it yet.
+  // camera=(self): the gate scanner (/check-in/<event>) reads QR codes with the phone camera (Phase 8, D26).
+  // Same origin only; no frame may use it (frames are refused anyway).
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "Cross-Origin-Resource-Policy", value: "same-origin" },

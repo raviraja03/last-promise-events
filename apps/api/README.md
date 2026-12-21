@@ -2,7 +2,7 @@
 
 NestJS 12 modular monolith (ADR-004) for Release 1. It serves the versioned JSON API at `/api/v1` for the admin web app, the customer website (through its BFF) and the mobile app.
 
-**Status:** foundation (D21), **staff authentication and RBAC** (founder "Phase 4", D22) the **event catalogue and CMS** (founder "Phase 5", D23) **enquiries, CRM and event operations** (founder "Phase 6", D24) and **ticket bookings with seat holds and a fake payment gateway** (founder "Phase 7", reduced scope, D25). It has not been deployed. The website's existing Next.js API routes are unchanged and remain the live API.
+**Status:** foundation (D21), **staff authentication and RBAC** (founder "Phase 4", D22) the **event catalogue and CMS** (founder "Phase 5", D23) **enquiries, CRM and event operations** (founder "Phase 6", D24) **ticket bookings with seat holds and a fake payment gateway** (founder "Phase 7", reduced scope, D25) and **issued tickets, QR codes and gate check-in** (founder "Phase 8", D26). It has not been deployed. The website's existing Next.js API routes are unchanged and remain the live API.
 
 **Built for staff:**
 
@@ -27,6 +27,13 @@ NestJS 12 modular monolith (ADR-004) for Release 1. It serves the versioned JSON
 - internal notes, follow-ups and private files on enquiries, leads, customers and projects
 - managed-event projects: team, tasks, run sheet, budget lines, expense records and incidents
 - record-based scopes: sales executives see only what is assigned to them (`ASSIGNED_LEAD`)
+
+**Built for tickets and check-in (online only):**
+
+- one ticket per seat, issued when a booking is confirmed, with an opaque QR token stored only as a hash (`TICKET_QR_SECRET`)
+- cancellation (void only) and reissue, QR display for staff (audited), and the buyer's tickets through their booking link
+- the gate scan API (camera or typed number) with a 4-hour window, single admission, a log of every scan and undo
+- attendance and check-in reports by event
 
 **Requirements and setup:**
 
@@ -67,8 +74,9 @@ Swagger UI: `http://127.0.0.1:4000/api/v1/docs` (off in production unless `SWAGG
 - **Catalogue and CMS (D23):** `catalogue` (cities, categories, tags, venues), `media` (raw image upload with byte sniffing, `ObjectStorage` port with a local development driver), `events` (events, schedule, gallery, ticket types, review and publish workflow, status history) and `cms` (pages, policies, blog posts, banners, FAQs, testimonials), plus a read-only public API. Reference: `docs/architecture/CATALOGUE_CMS_API.md`.
 - **Enquiries, CRM and operations (D24):** `enquiries` (triage and conversion over the website's `event_enquiries`), `crm` (customers, leads, proposals, notes, follow-ups, attachments, and the record registry the other two use) and `operations` (projects and their work). Reference: `docs/architecture/CRM_OPERATIONS_API.md`.
 - **Bookings and payments (D25, test mode):** `bookings` (guest and staff bookings, seat holds, expiry sweep, cancellation, payment outcomes) and `payments` (gateway port with a **fake gateway only**, signed and idempotent webhooks, reconciliation and issues); seat counters are in `events` (`TicketInventoryService`). Production refuses the fake gateway. Reference: `docs/architecture/BOOKINGS_PAYMENTS_API.md`.
+- **Tickets and check-in (D26):** `tickets` (issuing, QR tokens and SVG via `qrcode-generator`, cancel and reissue, the gate scan, undo, attendance and logs). Bookings call it to issue and cancel tickets; it never imports bookings. Reference: `docs/architecture/TICKETING_CHECKIN_API.md`.
 - **Observability:** pino JSON logs with correlation IDs (`X-Request-Id`).
-- **Database:** Prisma client generated from the shared schema. The staff (D22), catalogue and CMS (D23), CRM and operations (D24) and booking and payment (D25) tables are additive sections, each with a migration that the database owner applies; the API itself never migrates. Lazy connection.
+- **Database:** Prisma client generated from the shared schema. The staff (D22), catalogue and CMS (D23), CRM and operations (D24), booking and payment (D25) and ticket and check-in (D26) tables are additive sections, each with a migration that the database owner applies; the API itself never migrates. Lazy connection.
 - **Probes:** `/api/v1/health/live` and `/api/v1/health/ready` (`503` when the database is unavailable).
 - **Shutdown:** graceful shutdown with a timeout.
 - **Modules:** 19 domain module boundaries in `src/modules`. Architecture tests enforce index-only imports and an access policy on every route.

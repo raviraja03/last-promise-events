@@ -1,5 +1,7 @@
 /** Shapes of the Phase 7 (D25) bookings and payments API responses, and their display helpers. */
 
+import type { BookingTicket } from "./ticket-types";
+
 type BadgeTone = "neutral" | "accent" | "warning" | "danger" | "success";
 
 export const BOOKING_STATUSES = [
@@ -119,6 +121,8 @@ export type BookingDetail = BookingSummary & {
   }[];
   /** null without payments.read (payment data is finance data). */
   payments: (Payment & { attempts: PaymentAttempt[] })[] | null;
+  /** Issued tickets (Phase 8, D26); null without tickets.read for the event. */
+  tickets: BookingTicket[] | null;
 };
 
 export type BookableEvent = NonNullable<BookingEvent> & {

@@ -1,13 +1,26 @@
 import { Module } from "@nestjs/common";
 
+import { AuditModule } from "../audit/index.js";
+import { EventsModule } from "../events/index.js";
+import { RbacModule } from "../rbac/index.js";
+import { UsersModule } from "../users/index.js";
+import { CheckInService } from "./check-in.service.js";
+import { TicketTokens } from "./ticket-tokens.js";
+import { CheckInController, TicketsController } from "./tickets.controller.js";
+import { TicketsService } from "./tickets.service.js";
+
 /**
- * Tickets: issued tickets and check-ins.
+ * Tickets: issued tickets, QR codes and gate check-in (Phase 8, D26).
  *
- * Phase 3 (now): module boundary only. No routes, providers or table access yet.
- * Ticket types and seat inventory are owned by the events module (D23.2, D25: TicketInventoryService);
- * bookings and holds by the bookings module (Phase 7).
- * Owns (future): tickets, check_ins.
- * Depends on (exported services only, ADR-004): events, bookings.
+ * Owns: tickets, check_ins. Ticket types and seat counts are owned by the events module (D23.2, D25);
+ * bookings call `TicketsService.issueForOrder` / `voidForOrder` inside their own transactions.
+ * Depends on (exported services only, ADR-004): events, rbac, audit, users. Never imports bookings.
+ * Online only: no offline check-in (D26, ADR-003). No transfers (not approved).
  */
-@Module({})
+@Module({
+  imports: [AuditModule, EventsModule, RbacModule, UsersModule],
+  controllers: [TicketsController, CheckInController],
+  providers: [TicketTokens, TicketsService, CheckInService],
+  exports: [TicketsService],
+})
 export class TicketsModule {}

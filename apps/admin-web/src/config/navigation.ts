@@ -202,13 +202,14 @@ export const navigation: readonly NavGroup[] = [
     id: "tickets",
     label: "Tickets",
     icon: "tickets",
-    phase: 5,
+    phase: 8,
     items: [
       {
         label: "Issued tickets",
         href: "/tickets",
         permission: "tickets.read",
-        description: "Issued tickets, transfers and cancellations.",
+        description:
+          "One ticket per seat of a confirmed booking: status, check-in, cancellation and reissue.",
       },
     ],
   },
@@ -216,13 +217,19 @@ export const navigation: readonly NavGroup[] = [
     id: "check-in",
     label: "Check-in",
     icon: "checkin",
-    phase: 6,
+    phase: 8,
     items: [
       {
-        label: "Scanner",
+        label: "Gate scanner",
         href: "/check-in",
-        permission: "tickets.check_in",
-        description: "Scan tickets at the gate and look up attendees.",
+        permission: "checkin.scan",
+        description: "Scan tickets with the phone camera or type the ticket number, for the events you work.",
+      },
+      {
+        label: "Attendance",
+        href: "/check-in/reports",
+        permission: "checkin.read",
+        description: "Attendance dashboards, check-in logs and event check-in reports.",
       },
     ],
   },

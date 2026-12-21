@@ -6,7 +6,7 @@ Until it is approved, the nine role templates other than Super Admin have **no g
 
 ## Scope of this draft
 
-- It covers the permissions that exist today: the 12 staff, role and audit keys (Phase 4), the 11 event catalogue, ticket configuration, media and CMS keys (Phase 5, D23), the 16 enquiry, CRM, proposal and operations keys (Phase 6, D24), and the 5 bookings and payments keys (Phase 7, D25).
+- It covers the permissions that exist today: the 12 staff, role and audit keys (Phase 4), the 11 event catalogue, ticket configuration, media and CMS keys (Phase 5, D23), the 16 enquiry, CRM, proposal and operations keys (Phase 6, D24), the 5 bookings and payments keys (Phase 7, D25), and the 6 tickets and check-in keys (Phase 8, D26).
 - Other domain permissions are added with their modules in later phases, each with its own approval. These include bookings, payments, refunds and check-in.
 - **No financial limits are proposed here**; none are invented.
 - The data lives in `apps/api/src/cli/rbac-draft-matrix.ts`, and a test keeps that file and this table identical.
@@ -143,12 +143,29 @@ Applying it does four things:
 | `finance_manager` | `payments.reconcile` | GLOBAL |
 | `support_executive` | `bookings.read` | GLOBAL |
 | `check_in_staff` | `bookings.read` | EVENT |
+| `admin` | `tickets.read` | GLOBAL |
+| `admin` | `tickets.qr.view` | GLOBAL |
+| `admin` | `tickets.cancel` | GLOBAL |
+| `admin` | `checkin.scan` | GLOBAL |
+| `admin` | `checkin.undo` | GLOBAL |
+| `admin` | `checkin.read` | GLOBAL |
+| `event_manager` | `tickets.read` | CITY |
+| `event_manager` | `tickets.qr.view` | CITY |
+| `event_manager` | `tickets.cancel` | CITY |
+| `event_manager` | `checkin.scan` | CITY |
+| `event_manager` | `checkin.undo` | CITY |
+| `event_manager` | `checkin.read` | CITY |
+| `support_executive` | `tickets.read` | GLOBAL |
+| `check_in_staff` | `tickets.read` | EVENT |
+| `check_in_staff` | `checkin.scan` | EVENT |
 
 The rows from `admin` · `events.read` down are the **Phase 5 proposal (D23)**: event catalogue, ticket configuration, media and CMS. No role other than Admin is proposed `events.archive` or `catalogue.manage`.
 
 The rows from `admin` · `enquiries.read` down are the **Phase 6 proposal (D24)**: enquiries, CRM, proposals and managed-event operations. A Sales Executive works only on the enquiries and leads assigned to them (ASSIGNED_LEAD) and their own follow-ups (OWNED_RECORD); a Sales Manager sees and assigns everything. Event Managers see every project and manage the ones they run or work on.
 
 The rows from `admin` · `bookings.read` down are the **Phase 7 proposal (D25)**: ticket bookings and payments. Event Managers book, cancel and release holds for events in their cities; Sales Managers book on a buyer's behalf; Support and Check-in staff only read bookings (Check-in for their assigned events). Payment data is finance data: only Finance Managers reconcile (`payments.reconcile`, critical), and Admins only read payments. Finance Managers read bookings but cannot create or cancel them.
+
+The rows from `admin` · `tickets.read` down are the **Phase 8 proposal (D26)**: issued tickets and gate check-in. Check-in staff scan tickets and see ticket details only for the events they are assigned to (EVENT scope); they cannot show QR codes, cancel or reissue tickets, undo an admission or read attendance reports. Event Managers run the gate for their cities: every ticket and check-in key at CITY scope, including the high-risk `tickets.qr.view`, `tickets.cancel` and `checkin.undo`. Support Executives read tickets to answer buyers but cannot show a QR code: buyers open their own tickets with their booking link.
 
 ## Reserved for Super Admin in this draft
 
@@ -177,3 +194,5 @@ Because of the delegation ceiling, an Admin can assign only roles whose grants t
 11. Phase 6: should Support Executives read every enquiry (`enquiries.read`, as drafted) to answer customer calls, and should Finance read proposals and project budgets (as drafted)?
 12. Phase 7: should Sales Executives also book on a buyer's behalf (`bookings.create`; not drafted), and should Event Managers cancel bookings and issue complimentary tickets for their cities (`bookings.manage`, high risk, as drafted)?
 13. Phase 7: should Admins read payments (`payments.read`, as drafted), or should payment data stay with Finance Managers only?
+14. Phase 8: should Support Executives show a buyer's QR code (`tickets.qr.view`, high risk, audited; not drafted), or should buyers only use their own booking link?
+15. Phase 8: should Check-in staff undo their own mistaken admissions (`checkin.undo`; not drafted), or should undo stay with Event Managers as drafted?

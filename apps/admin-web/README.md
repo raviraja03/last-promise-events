@@ -102,6 +102,17 @@ Nothing in the admin panel can mark a booking paid: only the gateway's signed we
 
 API reference: `docs/architecture/BOOKINGS_PAYMENTS_API.md`.
 
+## Tickets and check-in (Phase 8, D26)
+
+- `/tickets` and `/tickets/[id]`: issued tickets in the caller's event scope, with filters. Each ticket page shows the check-in history, plus cancel and reissue (`tickets.cancel`) and undo admission (`checkin.undo`). The QR display at `/tickets/[id]/qr` needs `tickets.qr.view`, and opening it is an audited view. The SVG is checked against the API's exact shape and shown through `<img>`.
+- `/check-in`: today's gates in scope. `/check-in/[eventId]` is the **gate scanner** for staff phones: the rear camera with `jsqr` decoding in the browser, plus typed ticket numbers, with every verdict from the API. It works **online only**, with a paper fallback.
+- `/check-in/reports` and `/check-in/[eventId]/attendance`: event check-in reports and the attendance dashboard (totals, by ticket type, by hour, refusals, by staff), with the check-in log and undo.
+- The booking detail lists its issued tickets for holders of `tickets.read`.
+
+The camera needs HTTPS (or `localhost`) and is allowed for this origin only (`Permissions-Policy: camera=(self)`).
+
+API reference: `docs/architecture/TICKETING_CHECKIN_API.md`.
+
 ## Navigation and permissions
 
 `src/config/navigation.ts` is the single source for the sidebar, breadcrumbs and section routes. It has 16 groups, as specified, and each item names its permission key (ADR-007 format `<module>.<resource?>.<action>`, PRD actions).
@@ -144,10 +155,13 @@ src/
     actions/enquiries.ts, crm.ts, operations.ts, records.ts   Server Actions for Phase 6
     (admin)/bookings/…, (admin)/payments/…   Phase 7 screens
     actions/bookings.ts     Server Actions for Phase 7 (bookings, cancellation, reconciliation, dev payment)
+    (admin)/tickets/…, (admin)/check-in/…   Phase 8 screens (tickets, QR display, scanner, attendance)
+    actions/tickets.ts      Server Actions for Phase 8 (cancel, reissue, undo, scan)
   components/
     layout/                 AdminShell (sidebar/drawer), Breadcrumbs, UserMenu, NotificationsMenu
     ui/                     Button, Card, PageHeader, Badge, Alert, Empty/Error/AccessDenied/Loading states
     crm/                    RecordsPanel (notes, follow-ups, files) and ActivityPanel, shared by the Phase 6 pages
+    check-in/Scanner.tsx    the gate scanner (client component: camera, jsqr, typed numbers)
   config/navigation.ts      navigation + permission filtering (pure, unit-tested)
   lib/
     env.ts, server-env.ts   environment schema and cached access
@@ -156,6 +170,7 @@ src/
     api/mutate.ts           shared Server Action plumbing: FormReader (form text → API JSON), mutate()
     api/crm-types.ts, crm-form.ts   Phase 6 response shapes and labels; form helpers
     api/booking-types.ts    Phase 7 response shapes and status tones
+    api/ticket-types.ts     Phase 8 response shapes, tones and the QR image check
     catalogue-format.ts     event-time-zone conversion and rupee/paise helpers (pure, unit-tested)
     cms-collections.ts      CMS collection form definitions
 tests/                      node:test unit tests (Node type stripping)
@@ -168,4 +183,4 @@ tests/                      node:test unit tests (Node type stripping)
 - **Server-only code** (`server-env`, `auth/session`, `api/admin-api`) imports `server-only`. Pure modules (`env`, `navigation`, `auth/session-token`, `auth/redirect`) have no Next.js imports, so they are unit-tested directly.
 - **Tests run with Node type stripping:** no TypeScript parameter properties or enums (an ESLint rule enforces this). Tested modules import each other with relative `.ts` paths.
 - **Formatting:** Prettier 3.10.3, scoped to this app (`npm run format:check`). Repository-wide adoption is a separate decision.
-- **Security headers** (`next.config.ts` + `proxy.ts`): nonce CSP (`strict-dynamic`, no `unsafe-inline` scripts or styles in production), `X-Robots-Tag: noindex`, `robots.txt` disallow-all, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy` (camera is added in Phase 6 for the check-in scanner), and COOP/CORP same-origin.
+- **Security headers** (`next.config.ts` + `proxy.ts`): nonce CSP (`strict-dynamic`, no `unsafe-inline` scripts or styles in production), `X-Robots-Tag: noindex`, `robots.txt` disallow-all, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy` (only `camera=(self)`, for the gate scanner, since Phase 8), and COOP/CORP same-origin.

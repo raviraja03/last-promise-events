@@ -105,10 +105,15 @@ export const envSchema = z
     PAYMENT_PROVIDER: z.enum(["fake"]).default("fake"),
     /** Signs and verifies fake-gateway webhooks. Generated per process when unset (development and test). */
     PAYMENT_FAKE_WEBHOOK_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
-    /** How long unpaid seats stay held (D25: 10 minutes, founder 2026-12-23). */
+    /** How long unpaid seats stay held (D25: 10 minutes, founder 2026-12-21). */
     BOOKING_HOLD_MINUTES: positiveInt(1, 60).default(10),
     /** How often expired holds are swept, in seconds; 0 turns the sweep off (tests run it on demand). */
     BOOKING_SWEEP_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3_600).default(60),
+    /**
+     * Derives the QR token of every ticket (D26). Its own secret, so rotating staff secrets never voids
+     * tickets; rotating this one voids every issued QR code. Required in production.
+     */
+    TICKET_QR_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
 
     CORS_ALLOWED_ORIGINS: originList.default([]),
     TRUST_PROXY: trustProxy.default(false),
@@ -124,7 +129,7 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
-    for (const key of ["STAFF_AUTH_SECRET", "STAFF_MFA_ENCRYPTION_KEY"] as const) {
+    for (const key of ["STAFF_AUTH_SECRET", "STAFF_MFA_ENCRYPTION_KEY", "TICKET_QR_SECRET"] as const) {
       if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "is required in production" });
     }
     if (env.EMAIL_TRANSPORT === "dev-outbox") {
@@ -204,6 +209,11 @@ export interface AppConfig {
     readonly ephemeralSecrets: readonly string[];
   };
   readonly booking: { readonly holdMinutes: number; readonly sweepIntervalSeconds: number };
+  readonly tickets: {
+    readonly qrSecret: string;
+    /** Names of secrets generated for this process only. */
+    readonly ephemeralSecrets: readonly string[];
+  };
   readonly swagger: { readonly enabled: boolean };
 }
 
@@ -272,6 +282,10 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
     booking: {
       holdMinutes: env.BOOKING_HOLD_MINUTES,
       sweepIntervalSeconds: env.BOOKING_SWEEP_INTERVAL_SECONDS,
+    },
+    tickets: {
+      qrSecret: env.TICKET_QR_SECRET ?? randomBytes(32).toString("base64url"),
+      ephemeralSecrets: env.TICKET_QR_SECRET ? [] : ["TICKET_QR_SECRET"],
     },
     swagger: { enabled: env.SWAGGER_ENABLED ?? !isProduction },
   });

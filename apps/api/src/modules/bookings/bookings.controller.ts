@@ -112,6 +112,20 @@ export class PublicBookingsController {
     return this.bookings.publicDetail(params.reference, token);
   }
 
+  @Get(":reference/tickets")
+  @Public()
+  @Throttle(READ_LIMIT)
+  @ApiHeader({ name: "X-Booking-Token", required: true })
+  @ApiOperation({
+    summary: "The buyer's tickets with QR codes (one per seat, issued when the booking is confirmed)",
+  })
+  tickets(
+    @Param({ schema: referenceParam }) params: z.output<typeof referenceParam>,
+    @Headers("x-booking-token") token: string | undefined,
+  ) {
+    return this.bookings.publicTickets(params.reference, token);
+  }
+
   @Post(":reference/checkout")
   @Public()
   @HttpCode(200)

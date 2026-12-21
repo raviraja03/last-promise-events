@@ -10,6 +10,7 @@ import { loadPage } from "@/lib/api/staff-admin";
 import { formatDateTime } from "@/lib/api/staff-types";
 import { hasPermission, requirePermission } from "@/lib/auth/session";
 import { formatPrice } from "@/lib/catalogue-format";
+import { ticketTone } from "@/lib/api/ticket-types";
 
 import crm from "@/components/crm/crm.module.css";
 import styles from "../../content.module.css";
@@ -155,6 +156,32 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
             </dl>
           </Card>
 
+          {booking.tickets ? (
+            <Card
+              title="Issued tickets"
+              description="One ticket per seat, issued when the booking was confirmed. The buyer opens them, with their QR codes, from their booking link."
+            >
+              {booking.tickets.length === 0 ? (
+                <EmptyState
+                  title="No tickets yet"
+                  description="Tickets are issued when the booking is confirmed."
+                />
+              ) : (
+                <ul className={crm.list}>
+                  {booking.tickets.map((ticket) => (
+                    <li key={ticket.id}>
+                      <Link href={`/tickets/${ticket.id}`} className={styles.mono}>
+                        {ticket.number}
+                      </Link>{" "}
+                      <Badge tone={ticketTone(ticket.status)}>{label(ticket.status)}</Badge>
+                      <div className={crm.muted}>{ticket.ticketTypeName}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          ) : null}
+
           <Card
             title="Seat holds"
             description="Seats this booking holds or held. Active holds count against availability."
@@ -209,7 +236,7 @@ export default async function BookingPage({ params }: PageProps<"/bookings/[id]"
               description={
                 awaiting
                   ? "Releases the held seats at once. If the buyer pays afterwards, the payment is flagged for a refund."
-                  : "Returns the complimentary seats to sale."
+                  : "Returns the complimentary seats to sale and cancels their tickets. Refused once any ticket has been used at the gate."
               }
             >
               <ActionForm

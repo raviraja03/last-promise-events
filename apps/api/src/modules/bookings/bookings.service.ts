@@ -29,6 +29,7 @@ import {
   PaymentsService,
 } from "../payments/index.js";
 import { AuthzService } from "../rbac/index.js";
+import { TicketsService } from "../tickets/index.js";
 import { StaffAccountsService } from "../users/index.js";
 import {
   AWAITING,
@@ -85,6 +86,25 @@ function conflict(code: string, message: string, path = "booking"): ApiException
 
 const linesOf = (rows: readonly { ticketTypeId: string; quantity: number }[]): InventoryLine[] =>
   rows.map((row) => ({ ticketTypeId: row.ticketTypeId, quantity: row.quantity }));
+
+/** What the tickets module needs to issue a confirmed booking's tickets (one per seat, D26). */
+function issueInputOf(
+  order: Prisma.TicketOrderGetPayload<object>,
+  items: readonly { ticketTypeId: string; ticketTypeName: string; quantity: number }[] = (order as OrderRow)
+    .items,
+) {
+  return {
+    orderId: order.id,
+    reference: order.reference,
+    eventId: order.eventId,
+    holderName: order.buyerName,
+    items: items.map((item) => ({
+      ticketTypeId: item.ticketTypeId,
+      ticketTypeName: item.ticketTypeName,
+      quantity: item.quantity,
+    })),
+  };
+}
 
 function eventView(event: EventSummary | undefined) {
   return event
@@ -200,6 +220,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
   private readonly authz: AuthzService;
   private readonly staff: StaffAccountsService;
   private readonly security: SecurityService;
+  private readonly tickets: TicketsService;
   private sweeper: NodeJS.Timeout | null = null;
 
   constructor(
@@ -212,6 +233,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     authz: AuthzService,
     staff: StaffAccountsService,
     security: SecurityService,
+    tickets: TicketsService,
   ) {
     this.prisma = prisma;
     this.config = config;
@@ -222,6 +244,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     this.authz = authz;
     this.staff = staff;
     this.security = security;
+    this.tickets = tickets;
   }
 
   onModuleInit(): void {
@@ -280,6 +303,12 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     });
     const events = await this.inventory.summaries([cancelled.eventId]);
     return publicView(cancelled, events.get(cancelled.eventId));
+  }
+
+  /** The buyer's tickets with QR codes, once the booking is confirmed (D26). */
+  async publicTickets(reference: string, token: string | undefined) {
+    const order = await this.byToken(reference, token);
+    return { status: order.status, tickets: await this.tickets.forBuyer(order.id) };
   }
 
   private async byToken(reference: string, token: string | undefined): Promise<OrderRow> {
@@ -436,6 +465,11 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     ]);
     const names = await this.staff.namesOf([order.createdByStaffId]);
     const canSeePayments = this.authz.decide(principal, "payments.read").allowed;
+    const event = events.get(order.eventId);
+    const canSeeTickets = this.authz.decide(principal, "tickets.read", {
+      cityId: event?.cityId ?? null,
+      eventId: order.eventId,
+    }).allowed;
     return {
       ...staffView(order, events.get(order.eventId)),
       createdByName: order.createdByStaffId ? (names.get(order.createdByStaffId) ?? null) : null,
@@ -459,6 +493,8 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       ),
       // Payment details are finance data (D25.6): only with payments.read.
       payments: canSeePayments ? await this.payments.forOrder(order.id) : null,
+      // Issued tickets (D26): numbers and statuses only, with tickets.read for the event.
+      tickets: canSeeTickets ? await this.tickets.summaryForOrder(order.id) : null,
     };
   }
 
@@ -662,6 +698,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       },
       include: WITH_LINES,
     });
+    if (free) await this.tickets.issueForOrder(tx, issueInputOf(order));
     await this.history(
       tx,
       order.id,
@@ -834,6 +871,14 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
           );
         }
         if (input.actor !== "STAFF") throw invalidTransition(order.status, "cancel");
+        const { used } = await this.tickets.voidForOrder(tx, order.id, input.reason);
+        if (used > 0) {
+          throw conflict(
+            "TICKETS_USED",
+            `${used} ticket(s) of this booking were already checked in. Undo those check-ins first.`,
+            "status",
+          );
+        }
         await this.inventory.unsell(tx, linesOf(order.items));
       } else {
         throw invalidTransition(order.status, "cancel");
@@ -908,6 +953,7 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
         version: { increment: 1 },
       },
     });
+    if (status === "CONFIRMED") await this.tickets.issueForOrder(tx, issueInputOf(updated, order.items));
     await this.history(tx, order.id, order.status, status, "GATEWAY", null, reason);
     await this.audit.record(
       GATEWAY_CONTEXT,

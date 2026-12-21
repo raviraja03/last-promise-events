@@ -2,7 +2,25 @@ import { Inject, Injectable, Logger, type OnApplicationShutdown } from "@nestjs/
 import { PrismaPg } from "@prisma/adapter-pg";
 
 import { APP_CONFIG, type AppConfig } from "../../config/index.js";
-import { PrismaClient } from "../../generated/prisma/client.js";
+import { type Prisma, PrismaClient } from "../../generated/prisma/client.js";
+
+/** A Prisma interactive-transaction client. Exported services accept it so one transaction can span modules. */
+export type PrismaTx = Prisma.TransactionClient;
+
+/** A client on the pg driver adapter. Used by PrismaService and by the one-off CLIs (src/cli). */
+export function createPrismaClient(options: {
+  url: string;
+  connectionTimeoutMs?: number;
+  poolMax?: number;
+}): PrismaClient {
+  return new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString: options.url,
+      connectionTimeoutMillis: options.connectionTimeoutMs ?? 5_000,
+      max: options.poolMax ?? 2,
+    }),
+  });
+}
 
 export type DatabaseCheck =
   | { readonly status: "up"; readonly latencyMs: number }
@@ -13,7 +31,8 @@ export type DatabaseCheck =
  *
  * - Connects lazily on the first query, so the process starts (and /health/live answers) even when the
  *   database is down; /health/ready reports it instead.
- * - Never migrates. Schema changes stay with the root prisma/ folder until P1-C5 is decided.
+ * - Never migrates. Schema changes are additive files in the root prisma/ folder (D22), reviewed by the
+ *   website owner before merge.
  * - Domain modules do not inject this directly in later phases; each module wraps its own tables in a
  *   repository (ADR-004: modules never read each other's tables).
  */
@@ -27,11 +46,10 @@ export class PrismaService implements OnApplicationShutdown {
     this.config = config;
     const url = config.database.url;
     this.prisma = url
-      ? new PrismaClient({
-          adapter: new PrismaPg({
-            connectionString: url,
-            connectionTimeoutMillis: config.database.readyTimeoutMs,
-          }),
+      ? createPrismaClient({
+          url,
+          connectionTimeoutMs: config.database.readyTimeoutMs,
+          poolMax: config.database.poolMax,
         })
       : null;
   }

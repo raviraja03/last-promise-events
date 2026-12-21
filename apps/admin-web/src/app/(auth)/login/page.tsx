@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -15,7 +16,8 @@ export const metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   await connection();
-  const next = safeRedirectPath((await searchParams).next);
+  const params = await searchParams;
+  const next = safeRedirectPath(params.next);
   if (await getSession()) redirect(next);
   const { ADMIN_AUTH_MODE } = getServerEnv();
 
@@ -47,7 +49,17 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         ) : (
           <>
             <p className={styles.lead}>Use your LAST PROMISE staff account.</p>
+            {params.changed === "1" ? (
+              <div className={styles.form}>
+                <Alert tone="info">
+                  Your password was changed and every session was signed out. Sign in again.
+                </Alert>
+              </div>
+            ) : null}
             <LoginForm next={next} />
+            <p className={styles.lead}>
+              <Link href="/forgot-password">Forgotten your password?</Link>
+            </p>
           </>
         )}
 

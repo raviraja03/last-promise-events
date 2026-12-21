@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url";
 
 import type { Type } from "@nestjs/common";
 
-import { IS_PUBLIC } from "../src/modules/auth/index.js";
+import { IS_PUBLIC, IS_SELF_SERVICE, REQUIRED_PERMISSIONS } from "../src/common/auth/index.js";
 import { DOMAIN_MODULES } from "../src/modules/index.js";
-import { REQUIRED_PERMISSIONS } from "../src/modules/rbac/index.js";
+import { isRegisteredPermission } from "../src/modules/rbac/index.js";
 import { ProbeController } from "./fixtures/probe.module.js";
 
 // Compiled to dist-test/test/, so the TypeScript sources are two levels up.
@@ -35,7 +35,7 @@ function importsOf(file: string): string[] {
 
 const toPosix = (path: string) => path.split(sep).join("/");
 
-/** Routes of a controller that have neither @Public() nor @RequirePermission(). */
+/** Routes of a controller that have none of @Public(), @SelfService() or @RequirePermission(). */
 function unguardedRoutes(controller: Type): string[] {
   const classPublic = Reflect.getMetadata(IS_PUBLIC, controller) === true;
   const classPermissions = Reflect.getMetadata(REQUIRED_PERMISSIONS, controller) as string[] | undefined;
@@ -45,7 +45,10 @@ function unguardedRoutes(controller: Type): string[] {
     .filter((name) => Reflect.getMetadata("method", prototype[name] as object) !== undefined)
     .filter((name) => {
       const handler = prototype[name] as object;
-      const isPublic = classPublic || Reflect.getMetadata(IS_PUBLIC, handler) === true;
+      const isPublic =
+        classPublic ||
+        Reflect.getMetadata(IS_PUBLIC, handler) === true ||
+        Reflect.getMetadata(IS_SELF_SERVICE, handler) === true;
       const permissions =
         (Reflect.getMetadata(REQUIRED_PERMISSIONS, handler) as string[] | undefined) ?? classPermissions;
       return !isPublic && !(permissions && permissions.length > 0);
@@ -107,13 +110,30 @@ describe("architecture (ADR-004)", () => {
     assert.deepEqual(violations, []);
   });
 
-  it("every route declares @Public() or @RequirePermission() (deny-by-default contract)", () => {
-    const controllers = Object.values(DOMAIN_MODULES).flatMap(
-      (module) => (Reflect.getMetadata("controllers", module) as Type[] | undefined) ?? [],
-    );
+  const controllers = Object.values(DOMAIN_MODULES).flatMap(
+    (module) => (Reflect.getMetadata("controllers", module) as Type[] | undefined) ?? [],
+  );
+
+  it("every route declares @Public(), @SelfService() or @RequirePermission() (deny-by-default contract)", () => {
     assert.ok(controllers.length > 0);
     assert.deepEqual(controllers.flatMap(unguardedRoutes), []);
     // The check itself works: the probe fixture has one deliberately undecorated route.
     assert.deepEqual(unguardedRoutes(ProbeController), ["ProbeController.undecorated"]);
+  });
+
+  it("every permission a route requires is in the code-owned registry (ADR-007)", () => {
+    const unknown = controllers.flatMap((controller) => {
+      const prototype = controller.prototype as Record<string, unknown>;
+      return Object.getOwnPropertyNames(prototype)
+        .filter((name) => name !== "constructor" && typeof prototype[name] === "function")
+        .flatMap(
+          (name) =>
+            (Reflect.getMetadata(REQUIRED_PERMISSIONS, prototype[name] as object) as string[] | undefined) ??
+            [],
+        )
+        .filter((key) => !isRegisteredPermission(key))
+        .map((key) => `${controller.name}: ${key}`);
+    });
+    assert.deepEqual(unknown, []);
   });
 });

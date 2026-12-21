@@ -29,6 +29,9 @@ export function createDevPlaceholderProvider(secret: string): AuthProvider {
         mode: "development-placeholder",
         user: { ...DEV_PLACEHOLDER_USER },
         permissions: navigationPermissions(),
+        // Not a Super Admin: the placeholder only reveals screens; apps/api grants nothing to it.
+        isSuperAdmin: false,
+        roleKeys: [],
       };
     },
   };

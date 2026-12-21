@@ -1,27 +1,54 @@
+import "server-only";
+
+import { headers } from "next/headers";
+
+import { getServerEnv } from "../../server-env";
+import { callStaffApi, clientIpFrom, roleLabelOf } from "../staff-api";
 import type { AuthProvider, StaffSession } from "../types";
 
+type ApiSessionBody = {
+  staff: { id: string; email: string; fullName: string };
+  isSuperAdmin: boolean;
+  roleKeys: string[];
+  permissions: string[];
+};
+
 /**
- * Real staff authentication, delegated to apps/api (ADR-006, ADR-007).
+ * Real staff authentication, delegated to apps/api (ADR-006, ADR-007; Phase 4).
  *
- * Planned contract (built when the API's `auth`/`rbac` modules exist, API track Phase 2):
- * 1. Sign-in: the login Server Action posts credentials (and the TOTP code, ADR-006) to the API, which
- *    returns an opaque session token. admin-web stores it in the `__Host-` cookie (HttpOnly, Secure,
- *    SameSite=Strict); the browser never sees it in JavaScript.
- * 2. Every request: `getSession` sends the token to the API's current-session endpoint server-to-server and
- *    receives the user and their effective permission keys. Nothing is decided locally.
- * 3. Sign-out and revocation are API calls; access changes revoke sessions server-side (ADR-007).
- *
- * Until then this provider reports that no session exists, so every protected route redirects to sign-in,
- * and sign-in reports "unavailable". It fails closed.
+ * The access token from the `__Host-` cookie is sent server-to-server to `GET /admin/auth/session`, which
+ * returns the staff member and their effective permissions. Nothing is decided locally: an expired,
+ * revoked or unknown token is simply "no session" (fail closed).
  */
 export function createApiAuthProvider(): AuthProvider {
   return {
     mode: "api",
-    async getSession(): Promise<StaffSession | null> {
-      return null;
+    async getSession(accessToken): Promise<StaffSession | null> {
+      if (!accessToken) return null;
+      const requestHeaders = await headers();
+      const result = await callStaffApi<ApiSessionBody>(
+        getServerEnv().ADMIN_API_BASE_URL,
+        "/admin/auth/session",
+        {
+          token: accessToken,
+          clientIp: clientIpFrom(requestHeaders),
+          userAgent: requestHeaders.get("user-agent") ?? undefined,
+        },
+      );
+      if (!result.ok) return null;
+      const body = result.data;
+      return {
+        mode: "api",
+        user: {
+          id: body.staff.id,
+          name: body.staff.fullName,
+          email: body.staff.email,
+          roleLabel: roleLabelOf(body.roleKeys, body.isSuperAdmin),
+        },
+        permissions: body.permissions,
+        isSuperAdmin: body.isSuperAdmin,
+        roleKeys: body.roleKeys,
+      };
     },
   };
 }
-
-export const API_SIGN_IN_UNAVAILABLE_MESSAGE =
-  "Staff sign-in is not available yet. It is enabled when the staff authentication API is released.";

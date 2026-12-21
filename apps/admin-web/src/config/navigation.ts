@@ -3,8 +3,9 @@
  *
  * Every item names the permission that reveals it (ADR-007 key format `<module>.<resource?>.<action>`,
  * PRD action superset). Navigation is deny-by-default: an item is shown only when the session holds its
- * permission (`filterNavigation`). When the RBAC API ships (Phase 2 of the API track), sessions carry the
- * user's real grants and these keys must match the registry in `apps/api/src/rbac/permissions.ts`.
+ * permission (`filterNavigation`). Sessions carry the user's effective permissions from apps/api (Phase 4);
+ * keys for sections not built yet are registered in `apps/api/src/modules/rbac/permission-registry.ts` when
+ * their module ships, so until then only Super Admin (all permissions by flag) sees those sections.
  * Hiding a link is UX only; apps/api enforces every action (ADR-002 §4).
  *
  * `phase` is the Release 1 phase that delivers the section (`docs/architecture/RELEASE_1_EXECUTION_PLAN.md`).
@@ -311,11 +312,21 @@ export function navigationPermissions(groups: readonly NavGroup[] = navigation):
   return [...new Set(groups.flatMap((group) => group.items.map((item) => item.permission)))];
 }
 
-/** Deny by default: keeps only items whose permission is granted, and drops groups left empty. */
-export function filterNavigation(groups: readonly NavGroup[], granted: Iterable<string>): NavGroup[] {
+/**
+ * Deny by default: keeps only items whose permission is granted, and drops groups left empty. A Super Admin
+ * (`all: true`) sees every item, as the API allows them everything (ADR-007).
+ */
+export function filterNavigation(
+  groups: readonly NavGroup[],
+  granted: Iterable<string>,
+  options: { all?: boolean } = {},
+): NavGroup[] {
   const allowed = new Set(granted);
   return groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => allowed.has(item.permission)) }))
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => options.all === true || allowed.has(item.permission)),
+    }))
     .filter((group) => group.items.length > 0);
 }
 

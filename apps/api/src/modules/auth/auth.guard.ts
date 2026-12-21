@@ -2,11 +2,10 @@ import { type CanActivate, type ExecutionContext, Inject, Injectable } from "@ne
 import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
 
+import { IS_PUBLIC, type RequestWithPrincipal } from "../../common/auth/index.js";
 import { ApiException } from "../../common/http/api-exception.js";
 import { ErrorCode } from "../../common/http/error-codes.js";
-import { AUTHENTICATOR, type Authenticator } from "./authenticator.js";
-import type { RequestWithPrincipal } from "./principal.js";
-import { IS_PUBLIC } from "./public.decorator.js";
+import { AUTHENTICATOR, type Authenticator } from "./staff-authenticator.js";
 
 /** Global guard 1 of 2: establishes who is calling. Public routes skip it. */
 @Injectable()

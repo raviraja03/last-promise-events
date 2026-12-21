@@ -1,6 +1,6 @@
 # API Development Guide (`apps/api`)
 
-**Prepared:** 2026-12-19 · Release 1, founder "Phase 3 — NestJS Backend Foundation" (D21) · **Status:** foundation in place, awaiting founder review.
+**Prepared:** 2026-12-19 · Release 1, founder "Phase 3 — NestJS Backend Foundation" (D21) · **Updated:** 2026-12-20 for "Phase 4 — Staff Authentication and RBAC" (D22) · **Status:** awaiting founder review.
 
 This guide is the contract for everyone who adds code to `apps/api`. It turns TRD §6, ADR-004 (modules), ADR-005 (database), ADR-006 (sessions) and ADR-007 (permissions) into concrete rules. Every rule here is either enforced in code or checked by a test, except where it says *convention*.
 
@@ -10,10 +10,10 @@ This guide is the contract for everyone who adds code to `apps/api`. It turns TR
 
 | Area | State |
 |---|---|
-| Runtime | NestJS 12.7 on Express 5, Node ≥ 22.12, TypeScript compiled by `tsc` to ESM (`module: nodenext`). No Nest CLI, no Jest. |
-| Modules | 19 domain modules (§3). **Only `health` has routes.** `auth` and `rbac` provide the global guards. The other 16 are empty boundaries. |
-| Auth | Global guards are wired, but **there is no session store yet**: every protected route returns `401`. There is no bypass and no mock. Real sessions arrive with the identity work (execution-plan Phase 2). |
-| Database | Prisma client generated **read-only** from the shared root `prisma/schema.prisma`. The API never migrates (P1-C5 open). |
+| Runtime | NestJS 12.7 on Express 5, Node ≥ 24.7 (built-in Argon2id), TypeScript compiled by `tsc` to ESM (`module: nodenext`). No Nest CLI, no Jest. |
+| Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac` and `audit` have routes; the other 14 are empty boundaries. |
+| Auth | **Staff authentication and RBAC are built (D22).** Sign-in, MFA, sessions, invitations, roles, overrides, scopes and audit (§8). Customer sign-in is not ported yet (D8). |
+| Database | Prisma client generated from the shared root `prisma/schema.prisma`. The staff tables are an additive section with one migration (D22), applied by the database owner, **never by the API**. |
 | Website API | The existing Next.js routes (`/api/*`, legacy `/api/v1/*`) are **unchanged and still serve production traffic** (§16). |
 
 ## 2. Running it
@@ -175,17 +175,74 @@ Unknown parameters are dropped by the schema. Never pass client input into `orde
 
 ## 8. Authentication and authorization
 
-**Authentication (ADR-006).** Callers send `Authorization: Bearer <opaque session token>`. The mobile app sends it directly. The web apps keep the token in an HttpOnly cookie and send it server-to-server from their BFFs, so browsers never call the API cross-origin by default. The `Authenticator` provider resolves the token to a `Principal` (`kind`, `id`, effective `permissions`, `sessionId`). Today the provider is `NoSessionAuthenticator`: it authenticates nobody, so protected routes are `401`.
+**Staff authentication (ADR-006, D22).** All routes are under `/api/v1/admin/auth`:
 
-**Authorization (ADR-004, ADR-007): deny by default.** Three global guards run in order: rate limit → `AuthGuard` → `PermissionGuard`. Every route must carry exactly one access policy:
-- `@Public()` — no authentication (health, public catalogue, enquiry form).
-- `@RequirePermission("crm.leads.read", …)` — authenticated, and holding **every** listed key.
+| Route | Policy | Purpose |
+|---|---|---|
+| `POST login` | public | Email and password. The answer is `AUTHENTICATED` (with tokens), `MFA_REQUIRED` or `MFA_ENROLMENT_REQUIRED` (with a 5 or 15 min `challengeToken`). |
+| `POST mfa/verify` | public | A TOTP `code`, or one `recoveryCode`. |
+| `POST mfa/enrol/start`, `mfa/enrol/confirm` | public | Mandatory first set-up: a secret and `otpauthUri`, then one code. Confirming returns tokens and 10 recovery codes, shown once. |
+| `POST refresh` | public | Rotates the refresh token. Reuse after the 10 s grace window revokes the session (401 `SESSION_EXPIRED`). |
+| `POST logout`, `GET session`, `POST password/change` | self-service | Signed-in staff only. `session` returns the staff member, role keys, `isSuperAdmin` and effective permissions. |
+| `POST password/forgot`, `password/reset` | public | The same answer whether or not the account exists. A reset revokes every session. |
+| `POST invitations/inspect`, `invitations/accept` | public | Single-use invitation link (72 h). Accepting sets the first password. |
 
-A route with neither is refused with `403` and logged. `test/architecture.test.ts` enumerates every route of every module and fails if one is missing a policy.
+**Tokens.** All tokens are opaque: 256 random bits with a type prefix (`lpsa_` access, `lpsr_` refresh, `lpsc_` MFA challenge, `lpsi_` invitation, `lpsp_` reset).
 
-**Permission keys:** `<module>.<action>` or `<module>.<resource>.<action>`, lower-case with hyphens inside a segment, no wildcards (for example `crm.leads.read`, `reports.export`). Keys are validated when the decorator is evaluated, so a typo fails at startup. Keep them aligned with the admin-web navigation keys (`apps/admin-web/src/config/navigation.ts`).
+- Only HMAC-SHA256 hashes are stored, each under a sub-key derived from `STAFF_AUTH_SECRET`.
+- TOTP secrets are AES-256-GCM encrypted with `STAFF_MFA_ENCRYPTION_KEY`.
+- A TOTP time step is accepted only once.
+- Callers send `Authorization: Bearer lpsa_…`; admin-web does this server to server.
+- Sessions: access 15 min, idle 30 min (sliding), absolute 12 h.
 
-**Ownership and scope** (*convention* until RBAC tables land): `/me/*` handlers filter by `principal.id` in the query itself. Scope rules (city, event, department) are applied in services in execution-plan Phase 2. Read the caller with `@CurrentPrincipal()`.
+**Account protection.**
+
+- Five failed sign-in steps (password or MFA) lock the account for 15 min.
+- An unknown email, a wrong password, a locked account and an inactive account all answer the same `401 INVALID_CREDENTIALS`, with one Argon2id verification each so timings match.
+- Per-IP throttles apply on top (D22.3). Behind nginx, set `TRUST_PROXY=loopback`; admin-web forwards the client IP.
+
+**Authorization (ADR-004, ADR-007): deny by default.** Three global guards run in order: rate limit → `AuthGuard` → `PermissionGuard`. Every route carries exactly one access policy:
+
+- `@Public()`: no authentication.
+- `@SelfService()`: any signed-in staff member, acting on themselves only.
+- `@RequirePermission("rbac.users.read", …)`: the caller must hold **every** listed key, at some scope.
+
+A route with no policy is refused with `403` and logged. `test/architecture.test.ts` fails when a route has no policy or names a key missing from the registry (`src/modules/rbac/permission-registry.ts`). A `403` to a signed-in caller is written to the audit log.
+
+**Evaluation order** (`rbac/evaluator.ts`, pure and unit-tested):
+
+1. An inactive account, or one with MFA unsatisfied, is denied.
+2. Super Admin (by its flag) is allowed.
+3. An explicit DENY override wins.
+4. No grant is a deny.
+5. The resource must fall within the grant's scope.
+
+Scopes are `GLOBAL`, `DEPARTMENT`, `CITY`, `EVENT` (from `staff_access_scopes`), `ASSIGNED_LEAD` and `OWNED_RECORD`. In services:
+
+- **Single resources:** call `AuthzService.assertScope(principal, key, resource)` after loading the resource. Out of scope gives `404` (existence is not revealed); an explicit deny gives `403`.
+- **Lists:** call `AuthzService.scopeFilter(principal, key)` and apply it **in the database query**.
+
+**Access administration rules** (enforced in `users` and `rbac` services, tested in `test/staff-security.test.ts`):
+
+- No self-administration (`SELF_ACTION`).
+- Only a Super Admin acts on or grants Super Admin (`SUPER_ADMIN_ONLY`).
+- Delegation ceiling: you can grant or remove only what you hold, at no wider scope (`DELEGATION_CEILING`).
+- The last active Super Admin is protected (`409`, `LAST_SUPER_ADMIN`, under `FOR UPDATE` locks).
+- Every mutation needs a `reason` (5–500 characters) and writes an `admin_audit_logs` row in the same transaction.
+- After commit the service publishes `staff.access-changed`. The `auth` module then revokes the affected sessions, and `users` bumps `permissions_version`.
+
+**Permission keys:** `<module>.<action>` or `<module>.<resource>.<action>`, lower-case with underscores inside a segment (for example `tickets.check_in`), no wildcards.
+
+- Keys are validated when the decorator is evaluated.
+- Add a key to the registry in the same change as the first route that requires it; that is when `npm run seed:rbac` syncs it.
+- Never rename or reuse a key; deprecate it instead.
+- Keep keys aligned with `apps/admin-web/src/config/navigation.ts`.
+
+**One-off commands** (after `npm run build -w api`; `DATABASE_URL` from the environment or `apps/api/.env`):
+
+- `seed:rbac`: syncs the registry and the role templates. Idempotent; it never changes grants.
+- `seed:super-admin`: creates the first Super Admin. Interactive, hidden password; refused when an active Super Admin already exists.
+- `seed:rbac-draft-matrix`: a dry run by default. `--apply` needs `--approved-by` and `--decision` (D9).
 
 ## 9. Idempotency (convention; built with bookings and payments)
 
@@ -221,8 +278,10 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 
 ## 14. Database access
 
-- `npm run prisma:generate` copies the root `prisma/schema.prisma` to the ignored `apps/api/.prisma/`, rewrites **only** the generator output path, and generates the client into the ignored `apps/api/src/generated/prisma`. It skips generation when nothing changed. **The root schema is never edited by this track** (P1-C5, RISK-G02).
-- The API runs **no migrations**, in any environment. Schema changes go through the single migration history once database ownership is decided.
+- `npm run prisma:generate` copies the root `prisma/schema.prisma` to the ignored `apps/api/.prisma/`, rewrites **only** the generator output path, and generates the client into the ignored `apps/api/src/generated/prisma`. It skips generation when nothing changed.
+- This track changes the root schema **additively only** (D22): appended models plus one new migration folder, never an edit to an existing model or migration. The website owner reviews each change before merge.
+- The API runs **no migrations**, in any environment. The database owner applies migrations with the root Prisma CLI after review.
+- Tests run every migration on PGlite (`test/support/database.ts`), never on a shared database.
 - `PrismaService` connects lazily: the process starts, and `/health/live` answers, even when the database is down; `/health/ready` reports it.
 - Use `PrismaService.client` only inside a module's repository/service. Prefer transactions (`$transaction`) for multi-row invariants; inventory and payments follow ADR-008 and ADR-009.
 
@@ -243,7 +302,10 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 | Item | Blocker / next step |
 |---|---|
 | Runtime use of `@lp/contracts` | The package ships `.ts` sources. It needs a build step or compiled output before `apps/api` can import it at runtime; this is a shared-package change that needs both tracks' agreement (RISK-G05). |
-| Sessions, RBAC tables, audit trail | Execution-plan Phase 2 (identity, auth and RBAC). Needs P1-C5 for any new table. |
+| Customer sign-in (OTP, refresh for mobile) | D8, execution-plan Phase 2 (customer half). |
+| Email provider | D7. Production refuses to start with `EMAIL_TRANSPORT=dev-outbox`. |
+| Step-up re-authentication, CSRF token in admin-web | D22.12–13, RISK-S13: with the first financial actions. |
+| Concurrency tests on real PostgreSQL | CI (Milestone 1.9), RISK-T14. |
 | Redis (rate-limit store, queues) | With `apps/worker` (Milestone 1.5). |
 | Idempotency store | With bookings and payments (Phase 5). |
 | CI | Milestone 1.9. `npm run verify` already includes the API. |

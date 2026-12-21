@@ -7,7 +7,10 @@ import { ApiExceptionFilter } from "./common/http/api-exception.filter.js";
 import { ResponseEnvelopeInterceptor } from "./common/http/response-envelope.interceptor.js";
 import { createValidationPipe } from "./common/validation/validation.pipe.js";
 import { type AppConfig, ConfigModule } from "./config/index.js";
+import { EventsBusModule } from "./common/events/index.js";
+import { EmailModule } from "./infrastructure/email/index.js";
 import { PrismaModule } from "./infrastructure/prisma/index.js";
+import { SecurityModule } from "./infrastructure/security/index.js";
 import { loggerOptions } from "./logging.js";
 import { AuthGuard } from "./modules/auth/index.js";
 import { DOMAIN_MODULES } from "./modules/index.js";
@@ -36,6 +39,9 @@ export class AppModule {
           throttlers: [{ ttl: config.rateLimit.ttlSeconds * 1000, limit: config.rateLimit.max }],
         }),
         PrismaModule,
+        SecurityModule,
+        EmailModule.register(config),
+        EventsBusModule,
         ...Object.values(DOMAIN_MODULES),
         ...(options.extraImports ?? []),
       ],

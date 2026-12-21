@@ -10,7 +10,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/">) {
   const session = await requireSession();
   return (
     <AdminShell
-      navigation={filterNavigation(navigation, session.permissions)}
+      navigation={filterNavigation(navigation, session.permissions, { all: session.isSuperAdmin })}
       user={{
         name: session.user.name,
         email: session.user.email,

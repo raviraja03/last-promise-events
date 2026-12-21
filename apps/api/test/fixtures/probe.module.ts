@@ -3,8 +3,13 @@ import { z } from "zod";
 
 import { ApiResult } from "../../src/common/http/envelope.js";
 import { enumListFilter, pageMeta, pageQuerySchema, sortSchema } from "../../src/common/pagination/index.js";
-import { CurrentPrincipal, type Principal, Public } from "../../src/modules/auth/index.js";
-import { RequirePermission } from "../../src/modules/rbac/index.js";
+import {
+  CurrentPrincipal,
+  type Principal,
+  Public,
+  RequirePermission,
+  SelfService,
+} from "../../src/common/auth/index.js";
 
 export const echoSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters"),
@@ -36,6 +41,12 @@ export class ProbeController {
   @RequirePermission("probe.read")
   @Get("secure")
   secure(@CurrentPrincipal() principal: Principal) {
+    return { id: principal.id };
+  }
+
+  @SelfService()
+  @Get("self")
+  self(@CurrentPrincipal() principal: Principal) {
     return { id: principal.id };
   }
 

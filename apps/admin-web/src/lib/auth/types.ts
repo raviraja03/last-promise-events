@@ -11,15 +11,14 @@ export type StaffSession = {
     roleLabel: string;
   };
   /**
-   * Permission keys granted to this user (ADR-007 format `<module>.<resource?>.<action>`). Used only to
+   * Effective permission keys from apps/api (ADR-007 format `<module>.<resource?>.<action>`). Used only to
    * shape the UI (ADR-002 §4); every action is enforced again by apps/api.
    */
   permissions: readonly string[];
+  /** Super Admin holds every permission by its flag (ADR-007), including ones not yet registered. */
+  isSuperAdmin: boolean;
+  roleKeys: readonly string[];
 };
-
-export type SignInResult =
-  | { ok: true }
-  | { ok: false; reason: "invalid-credentials" | "unavailable" | "mfa-required"; message: string };
 
 /**
  * One implementation per auth mode. The real implementation (`api`) delegates every decision to apps/api

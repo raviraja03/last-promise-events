@@ -110,3 +110,9 @@ test("activeHrefFor picks the most specific link", () => {
   const visible = filterNavigation(navigation, ["payments.read"]);
   assert.equal(activeHrefFor("/payments/refunds", visible), "/payments");
 });
+
+test("filterNavigation shows a Super Admin every item, and nobody else anything unearned", () => {
+  const all = filterNavigation(navigation, [], { all: true });
+  assert.deepEqual(navigationPermissions(all).sort(), navigationPermissions().sort());
+  assert.deepEqual(filterNavigation(navigation, [], { all: false }), []);
+});

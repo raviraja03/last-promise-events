@@ -7,7 +7,7 @@ import { ApiException } from "../../common/http/api-exception.js";
 import { ErrorCode } from "../../common/http/error-codes.js";
 import { successEnvelope } from "../../common/http/openapi-schemas.js";
 import { PrismaService } from "../../infrastructure/prisma/index.js";
-import { Public } from "../auth/index.js";
+import { Public } from "../../common/auth/index.js";
 
 const liveSchema = z.object({ status: z.literal("ok"), uptimeSeconds: z.number().int() });
 const DATABASE_DOWN_MESSAGES = {

@@ -148,6 +148,11 @@ The marketplace-flag criteria (P1-C4) and the Expo spike (P1-C3) move to the Cus
 
 **Exit gate (Milestones):** the RBAC matrix and direct API tests pass, covering every Milestones §5 case, positive and negative.
 
+**Progress (2026-12-20, founder "Phase 4 — Staff Authentication and RBAC", D22):** the **staff half is built locally, awaiting founder review** on branch `release-1/phase-4-staff-auth-rbac` (not pushed).
+
+- **Built:** staff identity with invitations, TOTP MFA and recovery codes; access and rotating refresh tokens; the RBAC schema, registry and the 10 templates (no grants); overrides, scopes, delegation ceiling, last-Super-Admin guard, evaluator, guards, scope filters and permission preview; session revocation on access change; the append-only audit trail; the admin-web screens for users, roles, grants, overrides, scopes, sessions, audit and own account security; and 22 end-to-end security tests on PGlite.
+- **Open:** grants (D9, draft matrix in `RBAC_DRAFT_ROLE_MATRIX.md`); the email provider (D7); concurrency tests on real PostgreSQL (CI); step-up and the CSRF token (RISK-S13); the customer half (D8); deployment.
+
 ### Phase 3 — Design system and app shells · **2–4 ew**
 
 - `@lp/brand` tokens extended for web (CSS variables) and native.

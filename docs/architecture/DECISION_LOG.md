@@ -129,3 +129,35 @@ Source: the founder's instruction "Phase 1 — Repository cleanup and architectu
 
 **How D21 was applied within D18 and P1-C7:** root files changed additively only: `apps/api` added to `workspaces`; `api:dev|build|start` scripts; `api#lint|typecheck|build|test` in `turbo.json`. The lockfile gains only new packages (NestJS 12.7.3, `@nestjs/swagger` 12.1.3, `@nestjs/throttler` 6.8.0, `nestjs-pino` 5.3.2, pino 10.4.0, helmet 9.0.0, `@types/express` 5.0.6 and their dependencies). **No existing package changed version**, checked entry by entry against the pre-install lockfile. The `@scarf/scarf` postinstall (telemetry, pulled in by `swagger-ui-dist`) stays blocked by npm's `allowScripts`.
 
+
+## 7. Staff authentication and RBAC (founder, 2026-12-19)
+
+| ID | Decision | Applied in | Notes |
+|---|---|---|---|
+| **D22** | **Build staff authentication and RBAC** (founder instruction "Phase 4 — Staff Authentication and RBAC"). The founder's four answers (2026-12-19) were: (1) additive tables in the root `prisma/` schema with one new migration, applied only to a local test database and reviewed by the website owner before merge; (2) seed the 10 role templates and the permission registry with **no grants**, plus a draft matrix that is not applied; (3) an email port with a development outbox, and production refuses to start without a provider; (4) **ADR-006 and ADR-007 accepted as written for staff.** D8 (customer login) stays deferred. | `prisma/schema.prisma` (appended section), `prisma/migrations/20261219120000_staff_auth_rbac/`, `apps/api/**`, `apps/admin-web/**`, `docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md`; branch `release-1/phase-4-staff-auth-rbac` | The founder's "Phase 4" is the **staff half** of execution-plan Phase 2. The customer half (OTP, consent, mobile refresh) is still to come. |
+
+**Engineering choices made under D22** (reversible unless noted; flagged for founder review):
+
+| # | Choice | Why |
+|---|---|---|
+| D22.1 | **Staff are a separate population in new tables** (`staff_accounts`, `staff_sessions`, …), not a `user_type` column on `users`. This deviates from ADR-006 §1. | Answer (1) allows additive changes only, and the website's `users`, `user_sessions` and `audit_log` stay untouched. A person who is both customer and staff gets two accounts, as ADR-006 intends. |
+| D22.2 | **Values taken from the ADRs:** opaque 15-minute access tokens; rotating refresh tokens with reuse detection; sessions idle 30 min, absolute 12 h; TOTP mandatory unless every role is Viewer, and always for Super Admin; Argon2id; invitation-only staff accounts; first Super Admin from `seed:super-admin`. | Answer (4). |
+| D22.3 | **Proposed values the ADRs do not fix:** 5 failed sign-in steps lock an account for 15 min. Per-IP limits are 10 sign-in attempts per 15 min, 5 reset emails per 15 min and 30 refreshes per min. Lifetimes: MFA challenge 5 min (5 attempts), enrolment 15 min, reset link 30 min, invitation 72 h. Passwords are 12–128 characters, not equal to the email, with no composition rules (NIST 800-63B). Argon2id parameters are m=19 MiB, t=2, p=1 (OWASP minimum), to be tuned on the VPS CPU (ADR-006 §6). | **Need founder confirmation.** None of them is a permission or a financial limit. |
+| D22.4 | **Refresh grace window of 10 s.** A rotated refresh token presented again within 10 s gets the same successor pair (two tabs refreshing at once). After that, reuse revokes the whole session and is audited. The successor pair is kept AES-GCM-encrypted only for that window. | Concurrent tabs would otherwise log staff out spuriously. |
+| D22.5 | **Revocation on every access change.** Any change to a role, a role's grants, an override, a scope, the status or the department signs the staff member out. This includes grants that *add* access (ADR-006 §7, "as written"). Grants are read per request with no cache, so removals take effect at once anyway. | Answer (4). |
+| D22.6 | **Permission registry holds only the 12 keys enforced today** (`rbac.*`, `audit.read`). Keys are `<module>.<resource?>.<action>` with underscores (`tickets.check_in`). ADR-006's `users.sessions.revoke` is named `rbac.sessions.revoke`, under the module that enforces it. Other modules register their keys when they ship. Until then only Super Admin sees those admin-web sections. | Answer (2): no invented permissions. |
+| D22.7 | **MFA reset requires the actor to be a Super Admin** and never applies to oneself, even with an `rbac.users.mfa_reset` override (ADR-006 §5). Other rules: no self-administration; only a Super Admin acts on or grants Super Admin; the delegation ceiling applies to granting **and** removing; last-Super-Admin protection takes `SELECT … FOR UPDATE` row locks. | ADR-007 §4. |
+| D22.8 | **Audit:** a new append-only `admin_audit_logs` table; a trigger rejects UPDATE and DELETE. It stores before/after values with keys matching password, secret, token, hash, code or cipher redacted, plus the request ID, a keyed hash of the IP and the user agent. Refusals of signed-in staff are audited (`access.denied`). | ADR-007 §6. The website's `audit_log` is untouched. |
+| D22.9 | **No partial unique indexes.** Rules such as "one active assignment per role" are enforced in code inside transactions. CHECK constraints and the trigger are hand-written in the migration. | A later `prisma migrate diff` would drop partial indexes it cannot model. |
+| D22.10 | **Node ≥ 24.7 for `apps/api`** (`crypto.argon2` is built in, so no native addon). | The VPS Node version is unverified (RISK-T13). |
+| D22.11 | **Tests use PGlite** (in-memory PostgreSQL over the wire protocol) with all migrations applied. They never touch a shared database. | PGlite runs one session, so true concurrency tests (`FOR UPDATE` races) need real PostgreSQL in CI (RISK-T14). |
+| D22.12 | **admin-web BFF:** the access token, refresh token and MFA challenge are held in `__Host-` cookies (HttpOnly, Secure, SameSite=Strict). `proxy.ts` rotates the refresh token when the access cookie has expired. Server Actions use Next.js's built-in Origin check. **No separate CSRF token** yet: ADR-006 §4 asks for one in addition to SameSite=Strict and Origin. | Recorded as a gap (RISK-S13). |
+| D22.13 | **Step-up re-authentication for high-risk actions** (ADR-006 §3) is **not built yet**. Today the critical RBAC actions are Super-Admin-only and need an MFA-verified session at most 12 h old. | Planned with the first financial actions (refunds, Phase 5). RISK-S13. |
+
+**How D22 was applied within D18 and P1-C7:**
+
+- The root schema gains an appended section only; `git diff` shows additions only.
+- The new migration contains no DROP and no ALTER of an existing table. It is applied only to the local PGlite test database.
+- `apps/api` dev dependencies were added nested under `apps/api/node_modules`: `@electric-sql/pglite` 0.6.3, `@electric-sql/pglite-socket` 0.3.4, `@types/node` 24.19.5. **No existing lockfile entry changed version.**
+- admin-web gained no dependency.
+- Customer web and mobile are unchanged.

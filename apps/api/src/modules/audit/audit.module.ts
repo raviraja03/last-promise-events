@@ -1,12 +1,16 @@
 import { Module } from "@nestjs/common";
 
+import { AuditController } from "./audit.controller.js";
+import { AuditService } from "./audit.service.js";
+
 /**
- * Audit: Append-only audit trail of staff and security actions.
+ * Audit: append-only trail of staff and security actions (ADR-007 §6).
  *
- * Phase 3 (now): module boundary only. No routes, providers or table access yet.
- * Built in: execution-plan Phase 2.
- * Owns (future): audit_logs (append-only).
- * Depends on (exported services only, ADR-004): none.
+ * Phase 4 (now): `admin_audit_logs` (append-only by trigger), AuditService.record() used by auth, users
+ *   and rbac inside their transactions, and a paged read endpoint (`audit.read`).
+ * Later (Phase 10, ADM-20): search, export and retention.
+ * Owns: admin_audit_logs. The website's legacy `audit_log` table is untouched.
+ * Depends on: nothing (bottom of the module graph).
  */
-@Module({})
+@Module({ controllers: [AuditController], providers: [AuditService], exports: [AuditService] })
 export class AuditModule {}

@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { z } from "zod";
 
 /**
@@ -47,6 +49,28 @@ const originList = z
     return origins;
   });
 
+/** Base64 that decodes to exactly 32 bytes (an AES-256 key). */
+const aes256Key = z
+  .string()
+  .trim()
+  .refine(
+    (value) => Buffer.from(value, "base64").length === 32,
+    "must be base64 for exactly 32 random bytes",
+  );
+
+const webOrigin = z
+  .string()
+  .trim()
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return ["http:", "https:"].includes(url.protocol) && url.origin === value.replace(/\/$/, "");
+    } catch {
+      return false;
+    }
+  }, "must be a bare http(s) origin, e.g. https://admin.example.com")
+  .transform((value) => value.replace(/\/$/, ""));
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -60,6 +84,16 @@ export const envSchema = z
       .regex(/^postgres(ql)?:\/\//, "must be a postgres:// or postgresql:// connection URL")
       .optional(),
     DATABASE_READY_TIMEOUT_MS: positiveInt(100, 30_000).default(2_000),
+    DATABASE_POOL_MAX: positiveInt(1, 100).default(10),
+
+    /** Keys token hashing (access, refresh, reset, invitation, MFA challenge) and IP hashing. */
+    STAFF_AUTH_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+    /** AES-256-GCM key for TOTP secrets. Separate from STAFF_AUTH_SECRET so either can rotate alone. */
+    STAFF_MFA_ENCRYPTION_KEY: aes256Key.optional(),
+    /** Where staff are sent by invitation and password-reset emails. */
+    ADMIN_WEB_BASE_URL: webOrigin.default("http://localhost:3001"),
+    /** Only the development outbox exists until an email provider is chosen (D7). */
+    EMAIL_TRANSPORT: z.enum(["dev-outbox"]).default("dev-outbox"),
 
     CORS_ALLOWED_ORIGINS: originList.default([]),
     TRUST_PROXY: trustProxy.default(false),
@@ -75,6 +109,23 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
+    for (const key of ["STAFF_AUTH_SECRET", "STAFF_MFA_ENCRYPTION_KEY"] as const) {
+      if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "is required in production" });
+    }
+    if (env.EMAIL_TRANSPORT === "dev-outbox") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["EMAIL_TRANSPORT"],
+        message: "dev-outbox is refused in production; configure an email provider first (D7)",
+      });
+    }
+    if (!env.ADMIN_WEB_BASE_URL.startsWith("https://")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_WEB_BASE_URL"],
+        message: "must use https:// in production",
+      });
+    }
     if (!env.DATABASE_URL) {
       ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "is required in production" });
     }
@@ -96,7 +147,19 @@ export interface AppConfig {
   readonly host: string;
   readonly port: number;
   readonly logLevel: Env["LOG_LEVEL"];
-  readonly database: { readonly url: string | undefined; readonly readyTimeoutMs: number };
+  readonly database: {
+    readonly url: string | undefined;
+    readonly readyTimeoutMs: number;
+    readonly poolMax: number;
+  };
+  readonly staffAuth: {
+    readonly secret: string;
+    readonly mfaEncryptionKey: Buffer;
+    /** Names of secrets generated for this process only (development/test without configuration). */
+    readonly ephemeralSecrets: readonly string[];
+  };
+  readonly adminWebBaseUrl: string;
+  readonly email: { readonly transport: "dev-outbox" };
   readonly http: {
     readonly corsAllowedOrigins: readonly string[];
     readonly trustProxy: false | "loopback" | number;
@@ -137,7 +200,25 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
     host: env.HOST,
     port: env.PORT,
     logLevel: env.LOG_LEVEL,
-    database: { url: env.DATABASE_URL, readyTimeoutMs: env.DATABASE_READY_TIMEOUT_MS },
+    database: {
+      url: env.DATABASE_URL,
+      readyTimeoutMs: env.DATABASE_READY_TIMEOUT_MS,
+      poolMax: env.DATABASE_POOL_MAX,
+    },
+    // Outside production, missing secrets are generated per process: sessions and MFA enrolments then do
+    // not survive a restart, and startup logs a warning naming them (never their values).
+    staffAuth: {
+      secret: env.STAFF_AUTH_SECRET ?? randomBytes(32).toString("base64url"),
+      mfaEncryptionKey: env.STAFF_MFA_ENCRYPTION_KEY
+        ? Buffer.from(env.STAFF_MFA_ENCRYPTION_KEY, "base64")
+        : randomBytes(32),
+      ephemeralSecrets: [
+        ...(env.STAFF_AUTH_SECRET ? [] : ["STAFF_AUTH_SECRET"]),
+        ...(env.STAFF_MFA_ENCRYPTION_KEY ? [] : ["STAFF_MFA_ENCRYPTION_KEY"]),
+      ],
+    },
+    adminWebBaseUrl: env.ADMIN_WEB_BASE_URL,
+    email: { transport: env.EMAIL_TRANSPORT },
     http: {
       corsAllowedOrigins: env.CORS_ALLOWED_ORIGINS,
       trustProxy: env.TRUST_PROXY,

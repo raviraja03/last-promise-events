@@ -17,7 +17,7 @@ const metrics = [
 
 export default async function DashboardPage() {
   const session = await requireSession();
-  const sections = filterNavigation(navigation, session.permissions).filter(
+  const sections = filterNavigation(navigation, session.permissions, { all: session.isSuperAdmin }).filter(
     (group) => group.id !== "dashboard",
   );
 
@@ -53,7 +53,7 @@ export default async function DashboardPage() {
           <EmptyState
             title="No activity yet"
             description="Staff actions will be listed here once the audit API is available."
-            meta="Planned for Phase 2 (API track)"
+            meta="The audit log is under Staff and Access › Audit log"
           />
         </Card>
         <Card title="Sections" description="Modules you can access, and when each is delivered.">

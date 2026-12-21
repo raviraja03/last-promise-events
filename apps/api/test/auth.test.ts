@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { Principal } from "../src/modules/auth/index.js";
-import { isPermissionKey, RequirePermission } from "../src/modules/rbac/index.js";
+import { isPermissionKey, type Principal, RequirePermission } from "../src/common/auth/index.js";
 import { getJson, startApp } from "./helpers.js";
 
 function authenticatorFor(principal: Principal | null) {
@@ -13,20 +12,23 @@ const staff = (permissions: string[]): Principal => ({
   kind: "staff",
   id: "staff-1",
   permissions: new Set(permissions),
+  isSuperAdmin: false,
+  roleKeys: [],
 });
 
 describe("authentication and permission guards", () => {
-  it("default (no session store): protected routes are 401, public routes open", async () => {
+  it("without a valid session: protected and self-service routes are 401, public routes open", async () => {
     const running = await startApp();
     try {
       const secure = await fetch(`${running.baseUrl}/api/v1/probe/secure`);
       assert.equal(secure.status, 401);
       assert.equal((await getJson(secure)).error.code, "UNAUTHENTICATED");
-      // A bearer token is not a bypass: there is no session store to accept it.
+      // A bearer value that is not a staff access token never reaches the session store.
       const withToken = await fetch(`${running.baseUrl}/api/v1/probe/secure`, {
         headers: { Authorization: "Bearer anything" },
       });
       assert.equal(withToken.status, 401);
+      assert.equal((await fetch(`${running.baseUrl}/api/v1/probe/self`)).status, 401);
       assert.equal((await fetch(`${running.baseUrl}/api/v1/health/live`)).status, 200);
     } finally {
       await running.close();
@@ -65,9 +67,24 @@ describe("authentication and permission guards", () => {
   });
 
   it("validates permission keys at decoration time (ADR-007)", () => {
-    for (const key of ["crm.leads.read", "reports.export", "bookings.support"])
+    for (const key of [
+      "crm.leads.read",
+      "reports.export",
+      "bookings.support",
+      "tickets.check_in",
+      "rbac.users.mfa_reset",
+    ])
       assert.ok(isPermissionKey(key), key);
-    for (const key of ["crm", "crm.*", "CRM.read", "crm.leads.read.extra", "crm..read", "crm.read "]) {
+    for (const key of [
+      "crm",
+      "crm.*",
+      "CRM.read",
+      "crm.leads.read.extra",
+      "crm..read",
+      "crm.read ",
+      "crm-leads.read",
+      "1crm.read",
+    ]) {
       assert.ok(!isPermissionKey(key), key);
     }
     assert.throws(() => RequirePermission("crm.*"), /Invalid permission key/);

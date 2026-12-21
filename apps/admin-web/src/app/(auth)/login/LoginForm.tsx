@@ -7,7 +7,11 @@ import { Alert, Button } from "@/components/ui";
 
 import styles from "./login.module.css";
 
-/** Staff credential form (`api` mode). MFA (TOTP) is added as a second step with the staff identity API. */
+/**
+ * Staff credential form (`api` mode). MFA (TOTP) follows as a second step on /login/mfa or /login/mfa/setup.
+ * React resets the form after each attempt; the action echoes the email, which becomes the field default, so
+ * a refused attempt keeps it (this also holds for input typed before hydration). The password is cleared.
+ */
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<SignInState, FormData>(signInWithCredentials, {});
   const emailError = state.fieldErrors?.email?.[0];
@@ -27,6 +31,7 @@ export function LoginForm({ next }: { next: string }) {
           type="email"
           autoComplete="username"
           required
+          defaultValue={state.values?.email ?? ""}
           className={styles.input}
           aria-invalid={emailError ? true : undefined}
           aria-describedby={emailError ? "email-error" : undefined}

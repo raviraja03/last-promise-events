@@ -45,5 +45,11 @@ export async function requireSession(nextPath?: string): Promise<StaffSession> {
 
 /** UI gating only (ADR-002 §4): apps/api enforces every action independently. */
 export function hasPermission(session: StaffSession, permission: string): boolean {
-  return session.permissions.includes(permission);
+  return session.isSuperAdmin || session.permissions.includes(permission);
+}
+
+/** Redirects to sign-in, or returns the session and whether it holds the permission. */
+export async function requirePermission(permission: string, nextPath?: string) {
+  const session = await requireSession(nextPath);
+  return { session, allowed: hasPermission(session, permission) };
 }

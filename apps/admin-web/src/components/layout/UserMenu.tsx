@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { LogOut, ShieldCheck } from "lucide-react";
 
 import { signOut } from "@/app/actions/auth";
 import { Badge } from "@/components/ui";
@@ -48,7 +49,13 @@ export function UserMenu({ user }: { user: ShellUser }) {
             </p>
           </div>
           <ul className={styles.menuList}>
-            {/* Profile, password and MFA settings arrive with staff identity (Phase 2, API track). */}
+            {user.isDevPlaceholder ? null : (
+              <li>
+                <Link href="/account/security" className={styles.menuItem}>
+                  <ShieldCheck size={16} aria-hidden="true" /> Account security
+                </Link>
+              </li>
+            )}
             <li>
               <form action={signOut}>
                 <button type="submit" className={styles.menuItem}>

@@ -3,6 +3,14 @@ import { describe, it } from "node:test";
 
 import { ConfigValidationError, loadConfig } from "../src/config/index.js";
 
+const PRODUCTION_READY_EXCEPT_EMAIL = {
+  NODE_ENV: "production",
+  DATABASE_URL: "postgresql://u@db/x",
+  STAFF_AUTH_SECRET: "s".repeat(48),
+  STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
+  ADMIN_WEB_BASE_URL: "https://admin.example.com",
+};
+
 function problemsOf(env: Record<string, string>): readonly string[] {
   try {
     loadConfig(env);
@@ -32,15 +40,37 @@ describe("configuration", () => {
     assert.equal(config.logLevel, "info");
   });
 
-  it("requires DATABASE_URL in production and disables Swagger by default", () => {
-    assert.deepEqual(problemsOf({ NODE_ENV: "production" }), ["DATABASE_URL: is required in production"]);
-    const config = loadConfig({ NODE_ENV: "production", DATABASE_URL: "postgresql://u@db/x" });
-    assert.equal(config.isProduction, true);
-    assert.equal(config.swagger.enabled, false);
+  it("refuses to start in production without the database, staff secrets, https admin URL and an email provider", () => {
+    assert.deepEqual(problemsOf({ NODE_ENV: "production" }), [
+      "STAFF_AUTH_SECRET: is required in production",
+      "STAFF_MFA_ENCRYPTION_KEY: is required in production",
+      "EMAIL_TRANSPORT: dev-outbox is refused in production; configure an email provider first (D7)",
+      "ADMIN_WEB_BASE_URL: must use https:// in production",
+      "DATABASE_URL: is required in production",
+    ]);
+    // Until an email provider exists (D7) there is no valid production configuration at all.
+    assert.deepEqual(problemsOf(PRODUCTION_READY_EXCEPT_EMAIL), [
+      "EMAIL_TRANSPORT: dev-outbox is refused in production; configure an email provider first (D7)",
+    ]);
+  });
+
+  it("validates the staff auth secrets and generates per-process ones outside production", () => {
+    assert.equal(problemsOf({ STAFF_AUTH_SECRET: "too-short" }).length, 1);
+    assert.equal(problemsOf({ STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") }).length, 1);
+    const generated = loadConfig({});
+    assert.deepEqual([...generated.staffAuth.ephemeralSecrets].sort(), [
+      "STAFF_AUTH_SECRET",
+      "STAFF_MFA_ENCRYPTION_KEY",
+    ]);
+    assert.equal(generated.staffAuth.mfaEncryptionKey.length, 32);
+    const fixed = loadConfig({
+      STAFF_AUTH_SECRET: "x".repeat(40),
+      STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+    });
+    assert.deepEqual(fixed.staffAuth.ephemeralSecrets, []);
     assert.equal(
-      loadConfig({ NODE_ENV: "production", DATABASE_URL: "postgresql://u@db/x", SWAGGER_ENABLED: "true" })
-        .swagger.enabled,
-      true,
+      loadConfig({ ADMIN_WEB_BASE_URL: "https://admin.example.com/" }).adminWebBaseUrl,
+      "https://admin.example.com",
     );
   });
 
@@ -68,10 +98,9 @@ describe("configuration", () => {
     assert.equal(problemsOf({ CORS_ALLOWED_ORIGINS: "https://a.example.com/path" }).length, 1);
     assert.deepEqual(
       problemsOf({
-        NODE_ENV: "production",
-        DATABASE_URL: "postgresql://u@db/x",
+        ...PRODUCTION_READY_EXCEPT_EMAIL,
         CORS_ALLOWED_ORIGINS: "http://admin.example.com",
-      }),
+      }).filter((problem) => !problem.startsWith("EMAIL_TRANSPORT")),
       ["CORS_ALLOWED_ORIGINS: must use https:// origins in production"],
     );
   });

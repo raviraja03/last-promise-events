@@ -1311,6 +1311,8 @@ model CrmLead {
   @@index([assigneeId, stage, updatedAt(sort: Desc)], map: "crm_leads_assignee_stage_idx")
   @@index([stage, updatedAt(sort: Desc)], map: "crm_leads_stage_idx")
   @@index([customerId], map: "crm_leads_customer_idx")
+  /// Phase 10 (D28): CRM reports read leads by creation date.
+  @@index([createdAt], map: "crm_leads_created_idx")
   @@map("crm_leads")
 }
 
@@ -1405,6 +1407,8 @@ model CrmFollowUp {
   @@index([assigneeId, status, dueAt], map: "crm_follow_ups_assignee_idx")
   @@index([subjectType, subjectId, dueAt], map: "crm_follow_ups_subject_idx")
   @@index([status, dueAt], map: "crm_follow_ups_status_due_idx")
+  /// Phase 10 (D28): follow-up performance reads follow-ups by due date.
+  @@index([dueAt], map: "crm_follow_ups_due_idx")
   @@map("crm_follow_ups")
 }
 
@@ -1559,6 +1563,8 @@ model ProjectTask {
 
   @@index([projectId, status, dueAt], map: "project_tasks_project_idx")
   @@index([assigneeId, status, dueAt], map: "project_tasks_assignee_idx")
+  /// Phase 10 (D28): task completion reads tasks by due date.
+  @@index([dueAt], map: "project_tasks_due_idx")
   @@map("project_tasks")
 }
 
@@ -1650,6 +1656,8 @@ model ProjectIncident {
 
   @@index([projectId, status, occurredAt(sort: Desc)], map: "project_incidents_project_idx")
   @@index([status, severity], map: "project_incidents_status_idx")
+  /// Phase 10 (D28): incident reports read incidents by occurrence date.
+  @@index([occurredAt], map: "project_incidents_occurred_idx")
   @@map("project_incidents")
 }
 
@@ -1703,6 +1711,9 @@ model TicketOrder {
   @@index([buyerEmailNormalized], map: "ticket_orders_buyer_email_idx")
   @@index([buyerPhone], map: "ticket_orders_buyer_phone_idx")
   @@index([createdAt(sort: Desc)], map: "ticket_orders_created_idx")
+  /// Phase 10 (D28): finance and cancellation reports read orders by confirmation and cancellation date.
+  @@index([confirmedAt], map: "ticket_orders_confirmed_idx")
+  @@index([cancelledAt], map: "ticket_orders_cancelled_idx")
   @@map("ticket_orders")
 }
 
@@ -1777,6 +1788,8 @@ model Payment {
   attempts          PaymentAttempt[]
 
   @@index([status, createdAt], map: "payments_status_created_idx")
+  /// Phase 10 (D28): revenue reports read captured payments by capture date.
+  @@index([status, capturedAt], map: "payments_status_captured_idx")
   @@map("payments")
 }
 

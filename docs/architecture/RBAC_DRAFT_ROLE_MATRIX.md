@@ -6,7 +6,7 @@ Until it is approved, the nine role templates other than Super Admin have **no g
 
 ## Scope of this draft
 
-- It covers the permissions that exist today: the 12 staff, role and audit keys (Phase 4), the 11 event catalogue, ticket configuration, media and CMS keys (Phase 5, D23), the 16 enquiry, CRM, proposal and operations keys (Phase 6, D24), the 5 bookings and payments keys (Phase 7, D25), the 6 tickets and check-in keys (Phase 8, D26), and the 9 notifications and support keys (Phase 9, D27).
+- It covers the permissions that exist today: the 12 staff, role and audit keys (Phase 4), the 11 event catalogue, ticket configuration, media and CMS keys (Phase 5, D23), the 16 enquiry, CRM, proposal and operations keys (Phase 6, D24), the 5 bookings and payments keys (Phase 7, D25), the 6 tickets and check-in keys (Phase 8, D26), the 9 notifications and support keys (Phase 9, D27), and the 2 reports keys (Phase 10, D28).
 - Other domain permissions are added with their modules in later phases, each with its own approval. These include bookings, payments, refunds and check-in.
 - **No financial limits are proposed here**; none are invented.
 - The data lives in `apps/api/src/cli/rbac-draft-matrix.ts`, and a test keeps that file and this table identical.
@@ -177,6 +177,15 @@ Applying it does four things:
 | `support_executive` | `support.tickets.manage` | OWNED_RECORD |
 | `support_executive` | `support.tickets.escalate` | ASSIGNED_LEAD |
 | `support_executive` | `support.tickets.escalate` | OWNED_RECORD |
+| `admin` | `reports.read` | GLOBAL |
+| `admin` | `reports.export` | GLOBAL |
+| `event_manager` | `reports.read` | CITY |
+| `event_manager` | `reports.export` | CITY |
+| `sales_manager` | `reports.read` | GLOBAL |
+| `sales_manager` | `reports.export` | GLOBAL |
+| `finance_manager` | `reports.read` | GLOBAL |
+| `finance_manager` | `reports.export` | GLOBAL |
+| `marketing_manager` | `reports.read` | GLOBAL |
 
 The rows from `admin` · `events.read` down are the **Phase 5 proposal (D23)**: event catalogue, ticket configuration, media and CMS. No role other than Admin is proposed `events.archive` or `catalogue.manage`.
 
@@ -187,6 +196,8 @@ The rows from `admin` · `bookings.read` down are the **Phase 7 proposal (D25)**
 The rows from `admin` · `tickets.read` down are the **Phase 8 proposal (D26)**: issued tickets and gate check-in. Check-in staff scan tickets and see ticket details only for the events they are assigned to (EVENT scope); they cannot show QR codes, cancel or reissue tickets, undo an admission or read attendance reports. Event Managers run the gate for their cities: every ticket and check-in key at CITY scope, including the high-risk `tickets.qr.view`, `tickets.cancel` and `checkin.undo`. Support Executives read tickets to answer buyers but cannot show a QR code: buyers open their own tickets with their booking link.
 
 The rows from `admin` · `notifications.templates.read` down are the **Phase 9 proposal (D27)**: notifications and customer support. Admins hold every notification and support key; they are the supervisors tickets are escalated to. Delivery logs (`notifications.logs.read`, high risk: they show masked addresses and message values) and retrying or cancelling messages (`notifications.manage`) stay with Admin. Support Executives see the whole support inbox and record requests, but reply to, change and escalate only the tickets assigned to them or that they recorded; an Admin assigns new tickets. Marketing and Support read templates (to know what customers receive) but only Admin edits them.
+
+The rows from `admin` · `reports.read` down are the **Phase 10 proposal (D28)**: the dashboard, reports and CSV exports. `reports.read` follows the event scope (an Event Manager sees the events and bookings of their cities); CRM and operations reports need it at GLOBAL, finance figures also need `payments.read` (so only the Finance Manager sees money, plus Super Admin), and staff activity also needs `audit.read` (Super Admin only in this draft). `reports.export` (high risk, audited) goes to the roles that already see the records in those reports; no export carries a customer's name, e-mail or phone. The Marketing Manager sees the dashboard and event and booking reports but cannot export. Sales Executives, Support, Check-in Staff and Viewers get no reports: their own pages already show what they work on.
 
 ## Reserved for Super Admin in this draft
 
@@ -220,3 +231,6 @@ Because of the delegation ceiling, an Admin can assign only roles whose grants t
 16. Phase 9: should Support Executives pick up and work any ticket (`support.tickets.reply`, `.manage` and `.escalate` at GLOBAL), or only those assigned to them or that they recorded, as drafted, with an Admin assigning new tickets?
 17. Phase 9: who edits customer message templates (`notifications.templates.manage`, high risk): only Admin, as drafted, or also the Marketing Manager?
 18. Phase 9: who are the supervisors support tickets are escalated to? The draft has no support-manager role, so escalation goes to Admins.
+19. Phase 10: who may download CSV exports (`reports.export`, high risk)? The draft gives it to Admin, Sales Manager and Finance Manager (GLOBAL) and Event Manager (their cities), not to Marketing.
+20. Phase 10: should Admins see finance figures in reports? They do not hold `payments.read` in this draft, so their dashboard has no revenue section.
+21. Phase 10: should Viewers (read-only, MFA-exempt) see the dashboard? The draft says no, because reports aggregate CRM and booking data.

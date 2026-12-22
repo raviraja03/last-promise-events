@@ -13,6 +13,9 @@
  * can be limited to the events they work.
  * Phase 9 (D27): notifications.* (GLOBAL: templates, delivery logs, retries) and support.tickets.*
  * (GLOBAL, ASSIGNED_LEAD = assigned to me, OWNED_RECORD = raised by me).
+ * Phase 10 (D28): reports.read (dashboards; by event: GLOBAL, CITY, EVENT; CRM and operations
+ * reports need GLOBAL, finance also needs payments.read, staff activity also needs audit.read) and
+ * reports.export (CSV downloads, high risk, audited, no customer contact details).
  * The default grants per role are NOT here: they await founder approval (D9; see
  * docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md).
  */
@@ -315,6 +318,18 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
     "normal",
     "Escalate a ticket in scope to another staff member, with a reason.",
     ["GLOBAL", "ASSIGNED_LEAD", "OWNED_RECORD"],
+  ),
+  define(
+    "reports.read",
+    "normal",
+    "View the dashboard and reports. Event and booking figures follow the event scope; CRM and operations need GLOBAL; finance also needs payments.read.",
+    ["GLOBAL", "CITY", "EVENT"],
+  ),
+  define(
+    "reports.export",
+    "high",
+    "Download reports as CSV (audited). Never includes customer contact details. Needs reports.read for the same area.",
+    ["GLOBAL", "CITY", "EVENT"],
   ),
 ];
 

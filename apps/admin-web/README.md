@@ -123,6 +123,17 @@ The API checks every permission and the ticket's scope; the pages hide what the 
 
 API reference: `docs/architecture/NOTIFICATIONS_SUPPORT_API.md`.
 
+## Dashboard and reports (Phase 10, D28)
+
+- `/`: the dashboard. With `reports.read`, it shows KPI cards (bookings, conversion, cancellations, and gross captured with `payments.read`), daily booking and payment charts, the open sales pipeline and an operations summary for the chosen days and event. Without `reports.read`, it lists the sections the staff member can open.
+- `/reports/events`, `/reports/bookings`, `/reports/finance`, `/reports/crm`, `/reports/operations`: one page per area. They share date-range and event filters held in the URL (IST days, at most 366), so a report can be bookmarked.
+- `/reports/exports`: the CSV exports the caller may download. `/reports/download/[report]` is a route handler that proxies the file from apps/api with the caller's token, never cached.
+- Charts are SVG drawn on the server (`src/components/reports/Charts.tsx`): no chart library, no client JavaScript, no inline styles (CSP). Each has a tooltip on every mark and a table view.
+
+The API checks every permission and scope; the pages hide what the caller cannot open.
+
+API reference: `docs/architecture/REPORTING_API.md`.
+
 ## Navigation and permissions
 
 `src/config/navigation.ts` is the single source for the sidebar, breadcrumbs and section routes. It has 16 groups, as specified, and each item names its permission key (ADR-007 format `<module>.<resource?>.<action>`, PRD actions).

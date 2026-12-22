@@ -8,8 +8,8 @@ import type { ScopeType } from "../modules/rbac/index.js";
  * Covers the permissions that exist today: staff, roles and audit (Phase 4); the event catalogue,
  * tickets configuration, media and CMS keys (Phase 5, D23); and the enquiries, CRM, proposals and
  * operations keys (Phase 6, D24); the bookings and payments keys (Phase 7, D25); and the tickets and
- * check-in keys (Phase 8, D26); and the notifications and support keys (Phase 9, D27). Phases 5 to 9 are
- * proposed, not approved. Refund keys and any financial
+ * check-in keys (Phase 8, D26); the notifications and support keys (Phase 9, D27); and the reports keys
+ * (Phase 10, D28). Phases 5 to 10 are proposed, not approved. Refund keys and any financial
  * limits are added with their modules and need their own approval; none are invented here.
  * Mirrors docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md; a test keeps the two in step.
  */
@@ -82,6 +82,9 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "support.tickets.reply", scopeType: "GLOBAL" },
     { permissionKey: "support.tickets.manage", scopeType: "GLOBAL" },
     { permissionKey: "support.tickets.escalate", scopeType: "GLOBAL" },
+    // Phase 10 (D28 proposal)
+    { permissionKey: "reports.read", scopeType: "GLOBAL" },
+    { permissionKey: "reports.export", scopeType: "GLOBAL" },
   ],
   event_manager: [
     { permissionKey: "rbac.users.read", scopeType: "DEPARTMENT" },
@@ -107,6 +110,9 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "checkin.scan", scopeType: "CITY" },
     { permissionKey: "checkin.undo", scopeType: "CITY" },
     { permissionKey: "checkin.read", scopeType: "CITY" },
+    // Phase 10 (D28 proposal)
+    { permissionKey: "reports.read", scopeType: "CITY" },
+    { permissionKey: "reports.export", scopeType: "CITY" },
   ],
   sales_manager: [
     { permissionKey: "rbac.users.read", scopeType: "DEPARTMENT" },
@@ -130,6 +136,9 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     // Phase 7 (D25 proposal)
     { permissionKey: "bookings.read", scopeType: "GLOBAL" },
     { permissionKey: "bookings.create", scopeType: "GLOBAL" },
+    // Phase 10 (D28 proposal)
+    { permissionKey: "reports.read", scopeType: "GLOBAL" },
+    { permissionKey: "reports.export", scopeType: "GLOBAL" },
   ],
   sales_executive: [
     // Phase 5 (D23 proposal)
@@ -158,6 +167,9 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "bookings.read", scopeType: "GLOBAL" },
     { permissionKey: "payments.read", scopeType: "GLOBAL" },
     { permissionKey: "payments.reconcile", scopeType: "GLOBAL" },
+    // Phase 10 (D28 proposal)
+    { permissionKey: "reports.read", scopeType: "GLOBAL" },
+    { permissionKey: "reports.export", scopeType: "GLOBAL" },
   ],
   marketing_manager: [
     { permissionKey: "rbac.users.read", scopeType: "DEPARTMENT" },
@@ -169,6 +181,8 @@ export const DRAFT_ROLE_MATRIX: Readonly<Record<string, readonly DraftGrant[]>> 
     { permissionKey: "cms.publish", scopeType: "GLOBAL" },
     // Phase 9 (D27 proposal)
     { permissionKey: "notifications.templates.read", scopeType: "GLOBAL" },
+    // Phase 10 (D28 proposal)
+    { permissionKey: "reports.read", scopeType: "GLOBAL" },
   ],
   support_executive: [
     // Phase 5 (D23 proposal)

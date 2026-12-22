@@ -6,7 +6,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 
 import { configureApp } from "./app.setup.js";
 import { AppModule } from "./app.module.js";
-import { type AppConfig, ConfigValidationError, loadConfig } from "./config/index.js";
+import { type AppConfig, ConfigValidationError, loadConfig, productionWarnings } from "./config/index.js";
 
 function readConfig(): AppConfig {
   try {
@@ -48,6 +48,7 @@ async function bootstrap(): Promise<void> {
   server.headersTimeout = 66_000;
 
   await app.listen(config.port, config.host);
+  for (const warning of productionWarnings(config)) Logger.warn(warning, "Bootstrap");
   Logger.log(`API listening on http://${config.host}:${config.port}/api/v1 (${config.nodeEnv})`, "Bootstrap");
 }
 

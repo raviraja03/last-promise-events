@@ -223,7 +223,7 @@ describe("bookings, holds and the fake payment gateway (Phase 7)", () => {
       probes: false,
       env: {
         DATABASE_URL: database.url,
-        DATABASE_POOL_MAX: "1",
+        DATABASE_POOL_MAX: database.poolMax,
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",
@@ -579,6 +579,12 @@ describe("bookings, holds and the fake payment gateway (Phase 7)", () => {
       where: { payment: { orderId: order.id } },
     });
     assert.deepEqual(attempts.map((attempt) => attempt.status).sort(), ["CAPTURED", "FAILED"]);
+    // The payments list counts each payment's own attempts (per page, D29).
+    const listed = expectOk(
+      await api.get(`/admin/payments?q=${created.booking.reference}`, sa.accessToken),
+    ) as unknown as { orderReference: string; attemptCount: number }[];
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0]!.attemptCount, attempts.length);
     // A late failure event for a confirmed booking changes nothing.
     expectOk(await pay(gatewayOrder, { outcome: "failed" }));
     assert.equal((await orderOf(created.booking.reference)).status, "CONFIRMED");

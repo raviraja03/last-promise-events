@@ -165,7 +165,7 @@ describe("notifications and customer support (Phase 9)", () => {
       probes: false,
       env: {
         DATABASE_URL: database.url,
-        DATABASE_POOL_MAX: "1",
+        DATABASE_POOL_MAX: database.poolMax,
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",

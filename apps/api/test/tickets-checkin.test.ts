@@ -197,7 +197,7 @@ describe("tickets, QR codes and check-in (Phase 8)", () => {
       probes: false,
       env: {
         DATABASE_URL: database.url,
-        DATABASE_POOL_MAX: "1",
+        DATABASE_POOL_MAX: database.poolMax,
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",
@@ -310,11 +310,17 @@ describe("tickets, QR codes and check-in (Phase 8)", () => {
 
   it("refuses invalid and guessed codes and logs them", async () => {
     const before = await prisma.client.checkIn.count({ where: { result: "INVALID" } });
+    // Tamper with a middle character: it always changes the decoded bytes. (Replacing the last character
+    // with a fixed one was a no-op whenever the real code already ended in it, about 1 run in 64, D29.)
+    const genuine = nth(first.tickets, 2).qr!.payload;
+    const at = 12;
+    const tampered = `${genuine.slice(0, at)}${genuine[at] === "A" ? "B" : "A"}${genuine.slice(at + 1)}`;
+    assert.notEqual(tampered, genuine);
     for (const code of [
       "hello",
       "LPT1.short",
       `LPT1.${randomBytes(32).toString("base64url")}`,
-      `${nth(first.tickets, 2).qr!.payload.slice(0, -1)}A`,
+      tampered,
       "LPB-00000000-01",
     ]) {
       const reply = expectOk(

@@ -552,7 +552,7 @@ describe("reports, dashboard and exports (Phase 10)", () => {
       probes: false,
       env: {
         DATABASE_URL: database.url,
-        DATABASE_POOL_MAX: "1",
+        DATABASE_POOL_MAX: database.poolMax,
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",
@@ -590,6 +590,15 @@ describe("reports, dashboard and exports (Phase 10)", () => {
   after(async () => {
     await running?.close();
     await database?.stop();
+  });
+
+  it("stores the instant the code meant: API sessions run in UTC whatever the server default (D29)", async () => {
+    const zone = await prisma.client.$queryRaw<{ tz: string }[]>`SELECT current_setting('TimeZone') AS tz`;
+    assert.equal(zone[0]!.tz, "UTC");
+    // o2 was written through Prisma as 2026-11-05T19:00:00Z; SQL must see that instant, not a shifted one.
+    const stored = await prisma.client.$queryRaw<{ same: boolean }[]>`
+      SELECT created_at = '2026-11-05T19:00:00+00:00'::timestamptz AS same FROM ticket_orders WHERE reference = ${ids.o2}`;
+    assert.equal(stored[0]!.same, true);
   });
 
   it("registers reports.read and reports.export", () => {

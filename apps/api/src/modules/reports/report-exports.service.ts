@@ -8,6 +8,7 @@ import { Prisma, PrismaService } from "../../infrastructure/prisma/index.js";
 import { AuditService } from "../audit/index.js";
 import { AuthzService, type ScopeFilter } from "../rbac/index.js";
 import { type Cell, csvLine, percent, rupees } from "./csv.js";
+import { ReportGate } from "./report-gate.js";
 import { type RangeQuery, type ReportRange, resolveRange } from "./report-range.js";
 import { col, eventFilterSql, eventScopeSql, istTimeSql, num, withinSql } from "./report-sql.js";
 import { EVENT_RANGE_DEFAULTS, eventRow, ReportsService } from "./reports.service.js";
@@ -429,10 +430,18 @@ export interface PreparedExport {
 export class ReportExportsService {
   private readonly prisma: PrismaService;
   private readonly authz: AuthzService;
+  private readonly gate: ReportGate;
   private readonly audit: AuditService;
   private readonly reports: ReportsService;
 
-  constructor(prisma: PrismaService, authz: AuthzService, audit: AuditService, reports: ReportsService) {
+  constructor(
+    prisma: PrismaService,
+    authz: AuthzService,
+    audit: AuditService,
+    reports: ReportsService,
+    gate: ReportGate,
+  ) {
+    this.gate = gate;
     this.prisma = prisma;
     this.authz = authz;
     this.audit = audit;
@@ -475,8 +484,10 @@ export class ReportExportsService {
     const range = resolveRange(query, now, key === "events" ? EVENT_RANGE_DEFAULTS : {});
     await this.reports.assertEvent(scopes, query.eventId);
     const where = this.where(spec, range, scopes, query.eventId);
-    const counted = await this.prisma.client.$queryRaw<{ rows: number }[]>(
-      Prisma.sql`SELECT COUNT(*)::int AS "rows" FROM ${spec.from} WHERE ${where}`,
+    const counted = await this.gate.run(() =>
+      this.prisma.client.$queryRaw<{ rows: number }[]>(
+        Prisma.sql`SELECT COUNT(*)::int AS "rows" FROM ${spec.from} WHERE ${where}`,
+      ),
     );
     const rows = num(counted[0]?.rows);
     if (rows > MAX_EXPORT_ROWS) {
@@ -574,10 +585,12 @@ export class ReportExportsService {
         ? Prisma.sql`AND (${rangeColumn}, ${idColumn}) > (${cursor.at}::${rangeType}, ${cursor.id}::${idType})`
         : Prisma.empty;
       const take = Math.min(EXPORT_BATCH, MAX_EXPORT_ROWS - sent);
-      const rows = await this.prisma.client.$queryRaw<Row[]>(Prisma.sql`
+      const rows = await this.gate.run(() =>
+        this.prisma.client.$queryRaw<Row[]>(Prisma.sql`
         SELECT ${spec.select}, ${rangeColumn}::text AS "k_at", ${idColumn}::text AS "k_id"
         FROM ${spec.from} WHERE ${where} ${after}
-        ORDER BY ${rangeColumn}, ${idColumn} LIMIT ${take}`);
+        ORDER BY ${rangeColumn}, ${idColumn} LIMIT ${take}`),
+      );
       if (rows.length === 0) return;
       if (spec === SPECS.events) await this.attachEventStats(rows, context.finance);
       yield rows.map((row) => csvLine(spec.row(row, context))).join("");

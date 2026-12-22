@@ -88,12 +88,24 @@ export class PaymentsAdminService {
       this.prisma.client.payment.findMany({
         where,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        include: { _count: { select: { attempts: true } } },
         ...pageWindow(query),
       }),
       this.prisma.client.payment.count({ where }),
     ]);
-    return { items: rows.map((row) => ({ ...paymentView(row), attemptCount: row._count.attempts })), total };
+    // Attempts are counted for this page only. Prisma's _count include aggregated every attempt in the
+    // database on each request (D29, measured in the Phase 11 performance report).
+    const counts = rows.length
+      ? await this.prisma.client.paymentAttempt.groupBy({
+          by: ["paymentId"],
+          where: { paymentId: { in: rows.map((row) => row.id) } },
+          _count: { _all: true },
+        })
+      : [];
+    const attemptsOf = new Map(counts.map((entry) => [entry.paymentId, entry._count._all]));
+    return {
+      items: rows.map((row) => ({ ...paymentView(row), attemptCount: attemptsOf.get(row.id) ?? 0 })),
+      total,
+    };
   }
 
   async detail(id: string) {

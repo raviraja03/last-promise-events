@@ -349,3 +349,24 @@ Source: the founder's instruction "Phase 1 — Repository cleanup and architectu
 - The view `report_enquiries` reads the website's `event_enquiries` (reference, status, category and creation time only); nothing about that table changes.
 - No new dependency: `package.json` and `package-lock.json` are unchanged.
 - Customer web and mobile are unchanged.
+
+## 14. Security, QA and performance hardening (founder, 2026-12-22)
+
+| ID | Decision | Applied in | Notes |
+|---|---|---|---|
+| **D29** | **Harden the Admin Panel and the API before release** (Phase 11 prompt "Security, QA and performance hardening"). The founder's four answers (2026-12-22): (1) **portable PostgreSQL**: the official PostgreSQL 17.7 binaries, run as a disposable local server outside the repository, for a restore drill, real parallel races and query timings; production backups stay a runbook to verify with the host; (2) **lockfile-only patch** of `cross-spawn` (critical) and `minimatch` (low), with no `package.json` change, after listing their dependents and checking the customer website still builds; (3) **assess and accept** the four Prisma CLI highs (no version change; reachability shown; recheck trigger); (4) **seeded load with a dependency-free Node script**: production-shaped volume, p50/p95/p99 at concurrency 1, 10 and 50, EXPLAIN ANALYZE, queue throughput and admin page timings. | `apps/api/src/infrastructure/prisma/`, `apps/api/src/config/`, `apps/api/src/common/http/api-exception.filter.ts`, `apps/api/src/modules/reports/`, `apps/api/src/modules/payments/payments-admin.service.ts`, `apps/api/src/infrastructure/email/dev-outbox.controller.ts`, `apps/api/src/main.ts`, `apps/api/test/**`, `apps/api/scripts/perf/`, `prisma/schema.prisma`, `prisma/migrations/20261228090000_list_indexes/`, `package-lock.json`, `docs/architecture/RELEASE_1_HARDENING_REPORT.md`, `docs/architecture/BACKUP_AND_RESTORE_RUNBOOK.md`; branch `release-1/phase-11-hardening` | Ready for staging, not yet for launch: production backups, external monitoring, `TRUST_PROXY`, the real gateway and the website's database time zone remain (report §8 and §10). |
+| D29.1 | **API database sessions run in UTC** (`-c TimeZone=UTC` on every connection). | `prisma.service.ts` | The pg driver adapter sends timestamps without an offset; on a non-UTC server they were stored shifted. Found on real PostgreSQL. |
+| D29.2 | **A request may wait up to `DATABASE_POOL_TIMEOUT_MS` (10 s) for a connection**, separate from the 2 s readiness probe; Prisma transactions wait as long and may run 15 s. | `env.schema.ts`, `prisma.service.ts` | The old 2 s wait turned bursts into 500s and failed payment confirmations under load. |
+| D29.3 | **Report bulkhead:** at most `REPORT_MAX_CONCURRENT_QUERIES` (3, always below the pool size) report statements at once per process; others wait `REPORT_QUEUE_TIMEOUT_MS` (20 s), then 503 + Retry-After. | `modules/reports/report-gate.ts` | One dashboard runs up to 19 statements; without a limit, reports starved bookings and check-in. |
+| D29.4 | **An exhausted pool answers 503 + `Retry-After: 5`, not 500.** | `api-exception.filter.ts` | Overload is retryable, not a defect. |
+| D29.5 | **The dev outbox answers only direct loopback requests** with no forwarding header. | `dev-outbox.controller.ts` | It lists sign-in and booking links; it never exists in production. |
+| D29.6 | **Production logs a warning when `TRUST_PROXY=false`.** A warning, not a refusal: the right value depends on the host layout. | `config/startup-warnings.ts` | Otherwise every staff member shares one throttle bucket. |
+| D29.7 | **Two list indexes** (`payments_created_idx`, `tickets_issued_idx`) and per-page attempt counts in the payments list. | migration `20261228090000_list_indexes`, `payments-admin.service.ts` | Page 1 went from 1.0 s / 0.4 s to 29 ms / 66 ms at the seeded volume. |
+| D29.8 | **The API suites can run on real PostgreSQL** (`TEST_POSTGRES_URL`; a new database per suite, dropped afterwards; pool of 10). | `test/support/database.ts` | Default stays PGlite. Point it only at a disposable server. |
+
+**How D29 was applied within D18 and P1-C7:**
+
+- The schema gains two `@@index` lines on this track's tables (`payments`, `tickets`). The migration only creates two indexes: no DROP, no ALTER, no row changes. It was applied only to the disposable local PostgreSQL server; on production build the indexes with `CREATE INDEX CONCURRENTLY`.
+- `package-lock.json` changes three dev-only entries (`cross-spawn` 7.1.2, `minimatch` 11.0.21, `@isaacs/nonrecursive-glob-match` 1.1.9); `package.json` is unchanged; the customer website's tests and build pass.
+- The customer website shares the time-zone defect (RISK-T32). It was **not** changed: the fix needs its owner or a production database setting, both for the founder to approve.
+- Customer web and mobile are unchanged. Nothing touched production.

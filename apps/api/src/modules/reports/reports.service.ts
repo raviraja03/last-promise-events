@@ -12,6 +12,7 @@ import {
   type ReportRange,
   resolveRange,
 } from "./report-range.js";
+import { ReportGate } from "./report-gate.js";
 import { eventFilterSql, eventScopeSql, istDaySql, num, ratio, withinSql } from "./report-sql.js";
 
 type Row = Record<string, unknown>;
@@ -98,14 +99,16 @@ const isGlobal = (filter: ScopeFilter | undefined) => !!filter && filter.allow.g
 export class ReportsService {
   private readonly prisma: PrismaService;
   private readonly authz: AuthzService;
+  private readonly gate: ReportGate;
 
-  constructor(prisma: PrismaService, authz: AuthzService) {
+  constructor(prisma: PrismaService, authz: AuthzService, gate: ReportGate) {
     this.prisma = prisma;
     this.authz = authz;
+    this.gate = gate;
   }
 
   private rows<T = Row>(sql: Prisma.Sql): Promise<T[]> {
-    return this.prisma.client.$queryRaw<T[]>(sql);
+    return this.gate.run(() => this.prisma.client.$queryRaw<T[]>(sql));
   }
 
   private async one(sql: Prisma.Sql): Promise<Row> {

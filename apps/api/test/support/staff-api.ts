@@ -41,9 +41,19 @@ export class StaffApi {
   get = (path: string, token?: string) => this.call("GET", path, { token });
   post = (path: string, body: unknown, token?: string) => this.call("POST", path, { body, token });
 
+  /**
+   * The dev outbox, read the way a developer does: directly from this machine with no forwarding header
+   * (the outbox refuses forwarded requests, D29), so this call does not go through call().
+   */
+  async outbox(headers: Record<string, string> = {}): Promise<Reply> {
+    const response = await fetch(`${this.baseUrl}/api/v1/dev/outbox`, { headers });
+    const text = await response.text();
+    return { status: response.status, body: text ? (JSON.parse(text) as Record<string, any>) : {} };
+  }
+
   /** The newest dev-outbox message to an address, and the token in its link. */
   async outboxToken(to: string, template: string): Promise<string> {
-    const reply = await this.get("/dev/outbox");
+    const reply = await this.outbox();
     assert.equal(reply.status, 200);
     const message = (reply.body.data as { to: string; template: string; text: string }[]).find(
       (entry) => entry.to === to && entry.template === template,

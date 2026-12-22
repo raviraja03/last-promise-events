@@ -29,6 +29,18 @@ function isBodyParserError(value: unknown): value is BodyParserError {
   );
 }
 
+/**
+ * The database pool could not hand out a connection in time (pg-pool, possibly wrapped as a cause). The
+ * API is overloaded, not broken: answer 503 with Retry-After so clients back off and retry (D29).
+ */
+const POOL_EXHAUSTED =
+  /timeout exceeded when trying to connect|Connection terminated due to connection timeout|Unable to start a transaction in the given time/;
+
+export function isPoolExhausted(value: unknown, depth = 0): boolean {
+  if (depth > 3 || !(value instanceof Error)) return false;
+  return POOL_EXHAUSTED.test(value.message) || isPoolExhausted(value.cause, depth + 1);
+}
+
 function standard(code: ErrorCode, headers: Record<string, string> = {}): MappedError {
   const spec = ERROR_CODES[code];
   return { status: spec.status, body: { code, message: spec.message, details: [] }, headers };
@@ -61,6 +73,7 @@ export function mapException(exception: unknown): MappedError {
     if (exception.type.endsWith("unsupported")) return standard(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
     return standard(status >= 500 ? ErrorCode.INTERNAL_ERROR : codeForStatus(status));
   }
+  if (isPoolExhausted(exception)) return standard(ErrorCode.SERVICE_UNAVAILABLE, { "Retry-After": "5" });
   return standard(ErrorCode.INTERNAL_ERROR);
 }
 

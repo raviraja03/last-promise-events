@@ -85,6 +85,11 @@ export const envSchema = z
       .optional(),
     DATABASE_READY_TIMEOUT_MS: positiveInt(100, 30_000).default(2_000),
     DATABASE_POOL_MAX: positiveInt(1, 100).default(10),
+    /**
+     * How long a request may wait to open or borrow a pool connection before it fails (D29). Separate
+     * from the readiness probe timeout: a burst that queues for a connection should wait, not get a 500.
+     */
+    DATABASE_POOL_TIMEOUT_MS: positiveInt(500, 60_000).default(10_000),
 
     /** Keys token hashing (access, refresh, reset, invitation, MFA challenge) and IP hashing. */
     STAFF_AUTH_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
@@ -160,6 +165,13 @@ export const envSchema = z
     TRUST_PROXY: trustProxy.default(false),
     RATE_LIMIT_TTL_SECONDS: positiveInt(1, 86_400).default(60),
     RATE_LIMIT_MAX: positiveInt(1, 100_000).default(120),
+    /**
+     * Report bulkhead (D29): report SQL statements allowed at once in this process, and how long a
+     * statement waits for a slot before the request gets a 503. Capped below DATABASE_POOL_MAX so
+     * bookings, check-in and the workers always keep connections.
+     */
+    REPORT_MAX_CONCURRENT_QUERIES: positiveInt(1, 50).default(3),
+    REPORT_QUEUE_TIMEOUT_MS: positiveInt(1_000, 120_000).default(20_000),
     BODY_LIMIT: z
       .string()
       .trim()
@@ -235,6 +247,7 @@ export interface AppConfig {
     readonly url: string | undefined;
     readonly readyTimeoutMs: number;
     readonly poolMax: number;
+    readonly poolTimeoutMs: number;
   };
   readonly staffAuth: {
     readonly secret: string;
@@ -273,6 +286,7 @@ export interface AppConfig {
     readonly shutdownTimeoutMs: number;
   };
   readonly rateLimit: { readonly ttlSeconds: number; readonly max: number };
+  readonly reports: { readonly maxConcurrentQueries: number; readonly queueTimeoutMs: number };
   readonly payments: {
     readonly provider: "fake";
     readonly fakeWebhookSecret: string;
@@ -322,6 +336,7 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
       url: env.DATABASE_URL,
       readyTimeoutMs: env.DATABASE_READY_TIMEOUT_MS,
       poolMax: env.DATABASE_POOL_MAX,
+      poolTimeoutMs: env.DATABASE_POOL_TIMEOUT_MS,
     },
     // Outside production, missing secrets are generated per process: sessions and MFA enrolments then do
     // not survive a restart, and startup logs a warning naming them (never their values).
@@ -369,6 +384,14 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
       shutdownTimeoutMs: env.SHUTDOWN_TIMEOUT_MS,
     },
     rateLimit: { ttlSeconds: env.RATE_LIMIT_TTL_SECONDS, max: env.RATE_LIMIT_MAX },
+    reports: {
+      // At least one connection stays free for everything else (a pool of 1 is the PGlite test setup).
+      maxConcurrentQueries: Math.max(
+        1,
+        Math.min(env.REPORT_MAX_CONCURRENT_QUERIES, env.DATABASE_POOL_MAX - 1),
+      ),
+      queueTimeoutMs: env.REPORT_QUEUE_TIMEOUT_MS,
+    },
     payments: {
       provider: env.PAYMENT_PROVIDER,
       fakeWebhookSecret: env.PAYMENT_FAKE_WEBHOOK_SECRET ?? randomBytes(32).toString("base64url"),

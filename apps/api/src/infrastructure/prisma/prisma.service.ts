@@ -7,17 +7,36 @@ import { type Prisma, PrismaClient } from "../../generated/prisma/client.js";
 /** A Prisma interactive-transaction client. Exported services accept it so one transaction can span modules. */
 export type PrismaTx = Prisma.TransactionClient;
 
+/**
+ * Every API connection runs in UTC (D29). The pg driver adapter sends a Date as a timestamp without an
+ * offset, which PostgreSQL reads in the session time zone: on a server whose TimeZone is not UTC every
+ * timestamp would be stored shifted by that offset, while reads through Prisma shifted it back and hid
+ * the error from everything except SQL (reports, now() comparisons). Pinning the session to UTC makes
+ * the stored instant the one the code meant, whatever the server default.
+ */
+export const DATABASE_SESSION_OPTIONS = "-c TimeZone=UTC";
+
+/**
+ * Interactive transactions may run this long (D29). Prisma's default of 5 s failed a payment
+ * confirmation under load in the Phase 11 measurement; the work is short, the waits are not.
+ */
+export const TRANSACTION_TIMEOUT_MS = 15_000;
+
 /** A client on the pg driver adapter. Used by PrismaService and by the one-off CLIs (src/cli). */
 export function createPrismaClient(options: {
   url: string;
   connectionTimeoutMs?: number;
   poolMax?: number;
 }): PrismaClient {
+  const waitMs = options.connectionTimeoutMs ?? 5_000;
   return new PrismaClient({
+    // A transaction waits for a connection as long as any other query does (Prisma's default was 2 s).
+    transactionOptions: { maxWait: waitMs, timeout: TRANSACTION_TIMEOUT_MS },
     adapter: new PrismaPg({
       connectionString: options.url,
-      connectionTimeoutMillis: options.connectionTimeoutMs ?? 5_000,
+      connectionTimeoutMillis: waitMs,
       max: options.poolMax ?? 2,
+      options: DATABASE_SESSION_OPTIONS,
     }),
   });
 }
@@ -48,7 +67,7 @@ export class PrismaService implements OnApplicationShutdown {
     this.prisma = url
       ? createPrismaClient({
           url,
-          connectionTimeoutMs: config.database.readyTimeoutMs,
+          connectionTimeoutMs: config.database.poolTimeoutMs,
           poolMax: config.database.poolMax,
         })
       : null;

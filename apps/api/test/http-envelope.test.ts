@@ -7,6 +7,20 @@ import { ThrottlerException } from "@nestjs/throttler";
 import { ApiException, ERROR_CODES, ErrorCode, mapException } from "../src/common/http/index.js";
 
 describe("error mapping", () => {
+  it("maps an exhausted database pool to 503 with Retry-After, not 500 (D29)", () => {
+    for (const error of [
+      new Error("timeout exceeded when trying to connect"),
+      new Error("Transaction API error: Unable to start a transaction in the given time."),
+      new Error("query failed", { cause: new Error("Connection terminated due to connection timeout") }),
+    ]) {
+      const mapped = mapException(error);
+      assert.equal(mapped.status, 503);
+      assert.equal(mapped.body.code, "SERVICE_UNAVAILABLE");
+      assert.deepEqual(mapped.headers, { "Retry-After": "5" });
+    }
+    assert.equal(mapException(new Error("something else")).status, 500);
+  });
+
   it("keeps ApiException code, status, message, details and fields", () => {
     const mapped = mapException(
       new ApiException(ErrorCode.CONFLICT, {

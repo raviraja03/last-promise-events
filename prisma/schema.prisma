@@ -1790,6 +1790,7 @@ model Payment {
   @@index([status, createdAt], map: "payments_status_created_idx")
   /// Phase 10 (D28): revenue reports read captured payments by capture date.
   @@index([status, capturedAt], map: "payments_status_captured_idx")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "payments_created_idx")
   @@map("payments")
 }
 
@@ -1903,6 +1904,7 @@ model Ticket {
   @@index([eventId, status], map: "tickets_event_status_idx")
   @@index([orderId], map: "tickets_order_idx")
   @@index([eventId, checkedInAt], map: "tickets_event_checked_in_idx")
+  @@index([issuedAt(sort: Desc), number], map: "tickets_issued_idx")
   @@map("tickets")
 }
 

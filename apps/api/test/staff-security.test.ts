@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { BootstrapRefused, createFirstSuperAdmin } from "../src/cli/super-admin.js";
+import { isDirectLoopbackRequest } from "../src/infrastructure/email/dev-outbox.controller.js";
 import { PrismaService } from "../src/infrastructure/prisma/index.js";
 import { PERMISSION_KEYS } from "../src/modules/rbac/index.js";
 import { StaffAdminService } from "../src/modules/users/index.js";
@@ -89,7 +90,7 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
       probes: false,
       env: {
         DATABASE_URL: database.url,
-        DATABASE_POOL_MAX: "1",
+        DATABASE_POOL_MAX: database.poolMax,
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",
@@ -141,6 +142,27 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
     expectError(await api.get("/admin/staff", `lpsa_${"A".repeat(43)}`), 401, "UNAUTHENTICATED");
     expectError(await api.get("/admin/auth/session"), 401, "UNAUTHENTICATED");
     expectError(await api.get("/admin/audit-logs"), 401, "UNAUTHENTICATED");
+  });
+
+  it("the dev outbox answers only direct loopback requests, never forwarded ones (D29)", async () => {
+    assert.equal((await api.outbox()).status, 200);
+    const forwarded: Record<string, string>[] = [
+      { "X-Forwarded-For": "203.0.113.7" },
+      { Forwarded: "for=203.0.113.7" },
+      { "X-Real-IP": "203.0.113.7" },
+    ];
+    for (const header of forwarded) {
+      expectError(await api.outbox(header), 404, "NOT_FOUND");
+    }
+    assert.equal(
+      isDirectLoopbackRequest({ socket: { remoteAddress: "10.0.0.5" }, headers: {} } as never),
+      false,
+    );
+    assert.equal(
+      isDirectLoopbackRequest({ socket: { remoteAddress: undefined }, headers: {} } as never),
+      false,
+    );
+    assert.equal(isDirectLoopbackRequest({ socket: { remoteAddress: "::1" }, headers: {} } as never), true);
   });
 
   it("bootstrap: seed:super-admin refuses once a Super Admin exists", async () => {
@@ -462,6 +484,27 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
     );
     const audit = await api.get("/admin/audit-logs?action=auth.refresh_reuse_detected", sa1.accessToken);
     assert.equal((audit.body.data as unknown[]).length, 1);
+  });
+
+  it("parallel refreshes with one token make one successor pair and keep the session (D29)", async () => {
+    await signIn(api, viewer);
+    const presented = viewer.refreshToken;
+    const replies = await Promise.all(
+      Array.from({ length: 6 }, () => api.post("/admin/auth/refresh", { refreshToken: presented })),
+    );
+    for (const reply of replies) assert.equal(reply.status, 200, JSON.stringify(reply.body));
+    const pairs = new Set(
+      replies.map((reply) => `${reply.body.data.accessToken}|${reply.body.data.refreshToken}`),
+    );
+    assert.equal(pairs.size, 1, "every racer gets the same successor pair");
+    const next = replies[0]!.body.data as { accessToken: string; refreshToken: string };
+    assert.equal((await api.get("/admin/auth/session", next.accessToken)).status, 200);
+    const live = await prisma.client.$queryRaw<{ n: bigint }[]>`
+      SELECT count(*) AS n FROM staff_refresh_tokens
+      WHERE session_id = ${viewer.sessionId}::uuid AND rotated_at IS NULL`;
+    assert.equal(Number(live[0]!.n), 1, "exactly one unrotated refresh token");
+    viewer.accessToken = next.accessToken;
+    viewer.refreshToken = next.refreshToken;
   });
 
   it("logout, idle expiry and absolute expiry end sessions", async () => {

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { ConfigValidationError, loadConfig } from "../src/config/index.js";
+import {
+  type AppConfig,
+  ConfigValidationError,
+  loadConfig,
+  productionWarnings,
+} from "../src/config/index.js";
 
 const PRODUCTION_READY_EXCEPT_PROVIDERS = {
   NODE_ENV: "production",
@@ -32,6 +37,8 @@ describe("configuration", () => {
     assert.deepEqual(config.http.corsAllowedOrigins, []);
     assert.equal(config.swagger.enabled, true);
     assert.equal(config.database.url, undefined);
+    assert.equal(config.database.readyTimeoutMs, 2_000);
+    assert.equal(config.database.poolTimeoutMs, 10_000);
     assert.ok(Object.isFrozen(config));
   });
 
@@ -200,6 +207,17 @@ describe("configuration", () => {
       loadConfig({ NOTIFICATION_POLL_INTERVAL_SECONDS: "0" }).notifications.pollIntervalSeconds,
       0,
     );
+  });
+
+  it("warns at start-up when production does not trust its proxy (D29)", () => {
+    // No production config loads yet (no real payment gateway), so the check is fed the two fields it reads.
+    const production = (trustProxy: false | "loopback" | number) =>
+      ({ isProduction: true, http: { trustProxy } }) as unknown as AppConfig;
+    assert.deepEqual(productionWarnings(loadConfig({})), []);
+    assert.equal(productionWarnings(production(false)).length, 1);
+    assert.match(productionWarnings(production(false))[0]!, /^TRUST_PROXY is false/);
+    assert.deepEqual(productionWarnings(production("loopback")), []);
+    assert.deepEqual(productionWarnings(production(1)), []);
   });
 
   it("validates numeric and size limits", () => {

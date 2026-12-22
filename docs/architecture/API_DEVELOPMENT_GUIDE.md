@@ -303,7 +303,10 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 - `npm run prisma:generate` copies the root `prisma/schema.prisma` to the ignored `apps/api/.prisma/`, rewrites **only** the generator output path, and generates the client into the ignored `apps/api/src/generated/prisma`. It skips generation when nothing changed.
 - This track changes the root schema **additively only** (D22): appended models plus one new migration folder, never an edit to an existing model or migration. The website owner reviews each change before merge.
 - The API runs **no migrations**, in any environment. The database owner applies migrations with the root Prisma CLI after review.
-- Tests run every migration on PGlite (`test/support/database.ts`), never on a shared database.
+- Tests run every migration on PGlite (`test/support/database.ts`), never on a shared database. With `TEST_POSTGRES_URL` set to a disposable server they run on real PostgreSQL instead, one new database per suite (D29).
+- Every API connection runs in UTC (`-c TimeZone=UTC`, D29.1): never rely on the server's time zone; use `AT TIME ZONE 'Asia/Kolkata'` in SQL for IST days.
+- Pool settings: `DATABASE_POOL_MAX` (10) and `DATABASE_POOL_TIMEOUT_MS` (10 s wait for a connection); interactive transactions wait as long and may run 15 s. An exhausted pool answers 503 + Retry-After (D29.2, D29.4).
+- Report SQL goes through `ReportGate` (D29.3): at most `REPORT_MAX_CONCURRENT_QUERIES` statements at once, so reports cannot starve bookings or check-in. New report queries must use `ReportsService.rows()` or `gate.run()`.
 - `PrismaService` connects lazily: the process starts, and `/health/live` answers, even when the database is down; `/health/ready` reports it.
 - Use `PrismaService.client` only inside a module's repository/service. Prefer transactions (`$transaction`) for multi-row invariants; inventory and payments follow ADR-008 and ADR-009.
 

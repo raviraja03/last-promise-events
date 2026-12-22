@@ -7,8 +7,7 @@
 /src/generated/
 /.prisma/
 
-# Exported OpenAPI document (regenerate with `npm run openapi`)
-/openapi.json
+# openapi.json is committed: it is the API contract, tested against the code (D30.6). Regenerate with `npm run openapi`.
 
 # Local env files: never commit secrets
 .env*

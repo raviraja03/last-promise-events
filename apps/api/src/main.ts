@@ -23,6 +23,10 @@ function readConfig(): AppConfig {
 
 async function bootstrap(): Promise<void> {
   const config = readConfig();
+  if (config.role === "worker") {
+    process.stderr.write("main.js was started with APP_ROLE=worker; use worker.js for the worker\n");
+    process.exit(1);
+  }
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(config), {
     bufferLogs: true,
     bodyParser: false,
@@ -49,7 +53,10 @@ async function bootstrap(): Promise<void> {
 
   await app.listen(config.port, config.host);
   for (const warning of productionWarnings(config)) Logger.warn(warning, "Bootstrap");
-  Logger.log(`API listening on http://${config.host}:${config.port}/api/v1 (${config.nodeEnv})`, "Bootstrap");
+  Logger.log(
+    `API listening on http://${config.host}:${config.port}/api/v1 (${config.environment}, role ${config.role})`,
+    "Bootstrap",
+  );
 }
 
 void bootstrap();

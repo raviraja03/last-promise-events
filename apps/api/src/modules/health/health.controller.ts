@@ -6,19 +6,20 @@ import { z } from "zod";
 import { ApiException } from "../../common/http/api-exception.js";
 import { ErrorCode } from "../../common/http/error-codes.js";
 import { successEnvelope } from "../../common/http/openapi-schemas.js";
-import { PrismaService } from "../../infrastructure/prisma/index.js";
 import { Public } from "../../common/auth/index.js";
+import { DependencyProbes } from "./dependency-probes.js";
 
 const liveSchema = z.object({ status: z.literal("ok"), uptimeSeconds: z.number().int() });
-const DATABASE_DOWN_MESSAGES = {
-  not_configured: "database is not configured",
-  timeout: "database did not respond in time",
-  error: "database is unreachable",
+const DOWN_MESSAGES = {
+  not_configured: "is not configured",
+  timeout: "did not respond in time",
+  error: "is unreachable",
 } as const;
 
+const upCheck = z.object({ status: z.literal("up"), latencyMs: z.number().int() });
 const readySchema = z.object({
   status: z.literal("ready"),
-  checks: z.object({ database: z.object({ status: z.literal("up"), latencyMs: z.number().int() }) }),
+  checks: z.object({ database: upCheck, redis: upCheck.optional(), storage: upCheck }),
 });
 
 /**
@@ -32,10 +33,10 @@ const readySchema = z.object({
 @SkipThrottle()
 @Controller({ path: "health", version: "1" })
 export class HealthController {
-  private readonly prisma: PrismaService;
+  private readonly probes: DependencyProbes;
 
-  constructor(prisma: PrismaService) {
-    this.prisma = prisma;
+  constructor(probes: DependencyProbes) {
+    this.probes = probes;
   }
 
   @Get("live")
@@ -48,17 +49,16 @@ export class HealthController {
 
   @Get("ready")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: "Readiness probe (database reachable)" })
+  @ApiOperation({ summary: "Readiness probe (database, Redis when configured, object storage)" })
   @ApiOkResponse({ description: "Dependencies are reachable.", standardSchema: successEnvelope(readySchema) })
   async ready(): Promise<z.output<typeof readySchema>> {
-    const database = await this.prisma.check();
-    if (database.status !== "up") {
-      throw new ApiException(ErrorCode.SERVICE_UNAVAILABLE, {
-        details: [
-          { path: "database", message: DATABASE_DOWN_MESSAGES[database.reason], code: "DEPENDENCY_DOWN" },
-        ],
-      });
-    }
-    return { status: "ready", checks: { database } };
+    const report = await this.probes.readiness();
+    const details = Object.entries(report.checks).flatMap(([name, check]) =>
+      check.status === "down"
+        ? [{ path: name, message: `${name} ${DOWN_MESSAGES[check.reason]}`, code: "DEPENDENCY_DOWN" }]
+        : [],
+    );
+    if (details.length > 0) throw new ApiException(ErrorCode.SERVICE_UNAVAILABLE, { details });
+    return { status: "ready", checks: report.checks as z.output<typeof readySchema>["checks"] };
   }
 }

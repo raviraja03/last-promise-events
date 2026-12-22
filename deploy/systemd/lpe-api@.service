@@ -1,0 +1,50 @@
+# Last Promise Events API (NestJS), one instance per environment: lpe-api@staging, lpe-api@production.
+# Install: sudo cp deploy/systemd/lpe-*.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#          sudo systemctl enable --now lpe-api@staging
+# Layout (DEPLOYMENT_AND_ROLLBACK_GUIDE.md): /srv/lpe/<env>/current -> releases/<git sha>
+#          secrets: /etc/lpe/<env>/api.env (root:lpe-<env>, mode 0640), never in Git.
+[Unit]
+Description=Last Promise Events API (%i)
+Documentation=file:///srv/lpe/%i/current/docs/release-1/DEPLOYMENT_AND_ROLLBACK_GUIDE.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lpe-%i
+Group=lpe-%i
+WorkingDirectory=/srv/lpe/%i/current/apps/api
+EnvironmentFile=/etc/lpe/%i/api.env
+# EnvironmentFile values override Environment=, so api.env must never set APP_ROLE.
+Environment=APP_ROLE=api
+# Refuse to start on an invalid environment (names only, never values).
+ExecStartPre=/usr/bin/node dist/cli/check-env.js
+ExecStart=/usr/bin/node dist/main.js
+Restart=always
+RestartSec=3
+# main.ts drains in-flight requests within SHUTDOWN_TIMEOUT_MS (default 10 s).
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=lpe-api-%i
+LimitNOFILE=65536
+MemoryMax=1G
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

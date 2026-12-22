@@ -1,0 +1,51 @@
+# Last Promise Events background worker (notification delivery, booking-hold sweep): lpe-worker@<env>.
+# Install: sudo cp deploy/systemd/lpe-*.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#          sudo systemctl enable --now lpe-worker@staging
+# Layout (DEPLOYMENT_AND_ROLLBACK_GUIDE.md): /srv/lpe/<env>/current -> releases/<git sha>
+#          secrets: /etc/lpe/<env>/api.env (root:lpe-<env>, mode 0640), never in Git.
+[Unit]
+Description=Last Promise Events worker (%i)
+Documentation=file:///srv/lpe/%i/current/docs/release-1/DEPLOYMENT_AND_ROLLBACK_GUIDE.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lpe-%i
+Group=lpe-%i
+WorkingDirectory=/srv/lpe/%i/current/apps/api
+EnvironmentFile=/etc/lpe/%i/api.env
+EnvironmentFile=-/etc/lpe/%i/worker.env
+# EnvironmentFile values override Environment=, so api.env and worker.env must never set APP_ROLE.
+Environment=APP_ROLE=worker
+# Refuse to start on an invalid environment (names only, never values).
+ExecStartPre=/usr/bin/node dist/cli/check-env.js
+ExecStart=/usr/bin/node dist/worker.js
+Restart=always
+RestartSec=3
+# worker.ts stops the queue consumer within SHUTDOWN_TIMEOUT_MS (default 10 s).
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=lpe-worker-%i
+LimitNOFILE=65536
+MemoryMax=768M
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

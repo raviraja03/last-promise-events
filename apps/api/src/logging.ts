@@ -14,7 +14,7 @@ export function loggerOptions(config: AppConfig): Params {
   return {
     pinoHttp: {
       level: config.logLevel,
-      base: { service: "api", env: config.nodeEnv },
+      base: { service: config.role === "worker" ? "worker" : "api", env: config.environment },
       timestamp: stdTimeFunctions.isoTime,
       genReqId: resolveRequestId,
       customAttributeKeys: { reqId: "reqId" },

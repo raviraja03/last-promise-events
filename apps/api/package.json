@@ -8,6 +8,8 @@
     "prisma:generate": "node scripts/prisma-generate.mjs",
     "build": "npm run prisma:generate && tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
+    "start:worker": "node dist/worker.js",
+    "check:env": "node dist/cli/check-env.js",
     "dev": "npm run prisma:generate && node scripts/dev.mjs",
     "typecheck": "npm run prisma:generate && tsc -p tsconfig.json --noEmit",
     "lint": "eslint",
@@ -20,6 +22,7 @@
     "seed:super-admin": "node dist/cli/seed-super-admin.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1195.0",
     "@nestjs/common": "12.7.3",
     "@nestjs/core": "12.7.3",
     "@nestjs/platform-express": "12.7.3",

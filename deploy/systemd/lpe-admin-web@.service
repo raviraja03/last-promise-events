@@ -1,0 +1,44 @@
+# Last Promise Events admin website (Next.js), one instance per environment: lpe-admin-web@<env>.
+# Secrets: /etc/lpe/<env>/admin-web.env (root:lpe-<env>, mode 0640).
+[Unit]
+Description=Last Promise Events admin web (%i)
+After=network-online.target lpe-api@%i.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lpe-%i
+Group=lpe-%i
+WorkingDirectory=/srv/lpe/%i/current/apps/admin-web
+EnvironmentFile=/etc/lpe/%i/admin-web.env
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+# PORT and HOSTNAME come from admin-web.env (staging 3101, production 3001; loopback only).
+ExecStart=/srv/lpe/%i/current/node_modules/.bin/next start --hostname ${HOSTNAME} --port ${PORT}
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=lpe-admin-web-%i
+LimitNOFILE=65536
+MemoryMax=1G
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+# Next.js writes its runtime cache under .next/cache.
+ReadWritePaths=-/srv/lpe/%i/current/apps/admin-web/.next/cache
+
+[Install]
+WantedBy=multi-user.target

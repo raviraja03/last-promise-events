@@ -74,6 +74,20 @@ const webOrigin = z
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    /**
+     * Which deployment this is (D30). Only meaningful with NODE_ENV=production: "staging" keeps every
+     * production hardening rule but allows the gateway's test mode (the fake gateway) until the real
+     * gateway is approved. Unset = "production" under NODE_ENV=production.
+     */
+    APP_ENV: z.enum(["staging", "production"]).optional(),
+    /**
+     * What this process runs (D30): "api" serves HTTP only, "worker" runs the background jobs only
+     * (notification delivery, hold expiry), "all" does both (development and single-process hosts).
+     */
+    APP_ROLE: z.enum(["all", "api", "worker"]).default("all"),
+    /** The worker's own liveness/readiness listener. Loopback by default: it is for systemd and monitors. */
+    WORKER_HEALTH_HOST: z.string().trim().min(1).default("127.0.0.1"),
+    WORKER_HEALTH_PORT: positiveInt(1, 65535).default(4101),
     HOST: z.string().trim().min(1).default("127.0.0.1"),
     PORT: positiveInt(1, 65535).default(4000),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
@@ -140,8 +154,27 @@ export const envSchema = z
     /** SMS waits for DLT registration and push for the mobile app: fakes only (D27). */
     SMS_PROVIDER: z.enum(["fake"]).default("fake"),
     PUSH_PROVIDER: z.enum(["fake"]).default("fake"),
-    /** Only the local-disk driver exists until the S3 bucket is provisioned (D15, gate G0). */
-    MEDIA_STORAGE: z.enum(["local"]).default("local"),
+    /** local: a folder on disk (development and tests). s3: any S3-compatible bucket (D7: S3 Mumbai; D30). */
+    MEDIA_STORAGE: z.enum(["local", "s3"]).default("local"),
+    S3_BUCKET: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, "must be a valid S3 bucket name")
+      .optional(),
+    S3_REGION: z.string().trim().min(1).max(40).default("ap-south-1"),
+    /** Only for S3-compatible services other than AWS (MinIO, R2). Unset = AWS. */
+    S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+    /** Path-style URLs (bucket in the path): needed by MinIO. AWS and R2 use virtual-hosted style. */
+    S3_FORCE_PATH_STYLE: booleanString.default(false),
+    /** Static keys. Leave both unset on AWS to use the instance role or the standard AWS credential chain. */
+    S3_ACCESS_KEY_ID: z.string().trim().min(1).max(256).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).max(256).optional(),
+    /** Prefix inside the bucket, so staging and production can never share keys. */
+    S3_KEY_PREFIX: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9-]{1,40}$/, "must be lower-case letters, digits and hyphens")
+      .optional(),
     /** Folder for the local media driver (relative to the working directory). Never used in production. */
     MEDIA_LOCAL_DIR: z.string().trim().min(1).max(400).default(".media-local"),
     /** Largest accepted image upload, in bytes (default 5 MiB, at most 20 MiB). */
@@ -187,7 +220,28 @@ export const envSchema = z
           ctx.addIssue({ code: "custom", path: [key], message: "is required with EMAIL_TRANSPORT=smtp" });
       }
     }
+    if (env.MEDIA_STORAGE === "s3" && !env.S3_BUCKET) {
+      ctx.addIssue({ code: "custom", path: ["S3_BUCKET"], message: "is required with MEDIA_STORAGE=s3" });
+    }
+    if (Boolean(env.S3_ACCESS_KEY_ID) !== Boolean(env.S3_SECRET_ACCESS_KEY)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["S3_SECRET_ACCESS_KEY"],
+        message: "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are set together or not at all",
+      });
+    }
+    if (env.APP_ENV && env.NODE_ENV !== "production") {
+      ctx.addIssue({ code: "custom", path: ["APP_ENV"], message: "is only used with NODE_ENV=production" });
+    }
     if (env.NODE_ENV !== "production") return;
+    const staging = env.APP_ENV === "staging";
+    if (env.MEDIA_STORAGE === "s3" && !env.S3_KEY_PREFIX) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["S3_KEY_PREFIX"],
+        message: 'is required in production and staging (e.g. "production" or "staging")',
+      });
+    }
     for (const key of ["STAFF_AUTH_SECRET", "STAFF_MFA_ENCRYPTION_KEY", "TICKET_QR_SECRET"] as const) {
       if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "is required in production" });
     }
@@ -208,7 +262,14 @@ export const envSchema = z
         message: "local storage is refused in production; configure S3 storage first (D15)",
       });
     }
-    if (env.PAYMENT_PROVIDER === "fake") {
+    if (env.PAYMENT_PROVIDER === "fake" && staging && !env.PAYMENT_FAKE_WEBHOOK_SECRET) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PAYMENT_FAKE_WEBHOOK_SECRET"],
+        message: "is required in staging (the gateway's test mode)",
+      });
+    }
+    if (env.PAYMENT_PROVIDER === "fake" && !staging) {
       ctx.addIssue({
         code: "custom",
         path: ["PAYMENT_PROVIDER"],
@@ -239,7 +300,14 @@ export type Env = z.output<typeof envSchema>;
 /** Resolved, typed configuration consumed by the application. */
 export interface AppConfig {
   readonly nodeEnv: Env["NODE_ENV"];
+  /** NODE_ENV=production: every production hardening rule applies (staging included). */
   readonly isProduction: boolean;
+  /** development | test | staging | production (D30). */
+  readonly environment: "development" | "test" | "staging" | "production";
+  /** NODE_ENV=production with APP_ENV=staging: production rules plus the gateway's test mode. */
+  readonly isStaging: boolean;
+  readonly role: Env["APP_ROLE"];
+  readonly worker: { readonly healthHost: string; readonly healthPort: number };
   readonly host: string;
   readonly port: number;
   readonly logLevel: Env["LOG_LEVEL"];
@@ -278,7 +346,20 @@ export interface AppConfig {
     readonly smsProvider: "fake";
     readonly pushProvider: "fake";
   };
-  readonly media: { readonly storage: "local"; readonly localDir: string; readonly maxBytes: number };
+  readonly media: {
+    readonly storage: "local" | "s3";
+    readonly localDir: string;
+    readonly maxBytes: number;
+    readonly s3: {
+      readonly bucket: string;
+      readonly region: string;
+      readonly endpoint: string | undefined;
+      readonly forcePathStyle: boolean;
+      readonly accessKeyId: string | undefined;
+      readonly secretAccessKey: string | undefined;
+      readonly keyPrefix: string | undefined;
+    } | null;
+  };
   readonly http: {
     readonly corsAllowedOrigins: readonly string[];
     readonly trustProxy: false | "loopback" | number;
@@ -326,9 +407,14 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
   }
   const env = result.data;
   const isProduction = env.NODE_ENV === "production";
+  const isStaging = isProduction && env.APP_ENV === "staging";
   return Object.freeze({
     nodeEnv: env.NODE_ENV,
     isProduction,
+    environment: isProduction ? (isStaging ? "staging" : "production") : env.NODE_ENV,
+    isStaging,
+    role: env.APP_ROLE,
+    worker: { healthHost: env.WORKER_HEALTH_HOST, healthPort: env.WORKER_HEALTH_PORT },
     host: env.HOST,
     port: env.PORT,
     logLevel: env.LOG_LEVEL,
@@ -376,7 +462,23 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
       smsProvider: env.SMS_PROVIDER,
       pushProvider: env.PUSH_PROVIDER,
     },
-    media: { storage: env.MEDIA_STORAGE, localDir: env.MEDIA_LOCAL_DIR, maxBytes: env.MEDIA_MAX_BYTES },
+    media: {
+      storage: env.MEDIA_STORAGE,
+      localDir: env.MEDIA_LOCAL_DIR,
+      maxBytes: env.MEDIA_MAX_BYTES,
+      s3:
+        env.MEDIA_STORAGE === "s3" && env.S3_BUCKET
+          ? {
+              bucket: env.S3_BUCKET,
+              region: env.S3_REGION,
+              endpoint: env.S3_ENDPOINT,
+              forcePathStyle: env.S3_FORCE_PATH_STYLE,
+              accessKeyId: env.S3_ACCESS_KEY_ID,
+              secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+              keyPrefix: env.S3_KEY_PREFIX,
+            }
+          : null,
+    },
     http: {
       corsAllowedOrigins: env.CORS_ALLOWED_ORIGINS,
       trustProxy: env.TRUST_PROXY,

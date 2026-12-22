@@ -267,7 +267,8 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
       onFailed: (tx, input) => this.onFailed(tx, input.orderId, input.reason),
     });
     const seconds = this.config.booking.sweepIntervalSeconds;
-    if (seconds > 0) {
+    // The worker process sweeps when the roles are split (D30).
+    if (seconds > 0 && this.config.role !== "api") {
       this.sweeper = setInterval(() => {
         this.expireDue(SYSTEM_CONTEXT("hold-sweeper"), 200)
           .then(() => this.remindDue(new Date(), 200))
@@ -450,11 +451,15 @@ export class BookingsService implements OnModuleInit, OnModuleDestroy {
     if (query.createdTo) parts.push({ createdAt: { lt: query.createdTo } });
     if (query.q) {
       const q = query.q.trim();
+      // Phone search only for phone-shaped text (no letters, at least 4 digits): a reference such
+      // as LPB-BTMXKJ4F must not become "phone contains 4" and match unrelated bookings (Phase 12).
+      const digits = q.replace(/[^\d+]/g, "");
+      const phoneShaped = /^[\d\s()+-]+$/.test(q) && digits.replace(/\D/g, "").length >= 4;
       parts.push({
         OR: [
           { reference: { equals: q.toUpperCase() } },
           { buyerEmailNormalized: { contains: q.toLowerCase() } },
-          { buyerPhone: { contains: q.replace(/[^\d+]/g, "") || q } },
+          ...(phoneShaped ? [{ buyerPhone: { contains: digits } }] : []),
           { buyerName: { contains: q, mode: "insensitive" } },
         ],
       });

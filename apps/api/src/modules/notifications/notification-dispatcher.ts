@@ -79,6 +79,7 @@ export class NotificationDispatcher implements OnModuleInit, OnModuleDestroy {
   async onModuleInit(): Promise<void> {
     const seconds = this.config.notifications.pollIntervalSeconds;
     if (seconds === 0) return; // tests drive runDue() themselves
+    if (this.config.role === "api") return; // the worker process delivers (D30)
     await this.queue.start((id) => this.process(id));
     this.timer = setInterval(() => void this.tick(), seconds * 1_000);
     this.timer.unref();

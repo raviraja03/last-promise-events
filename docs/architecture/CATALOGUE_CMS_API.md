@@ -135,7 +135,7 @@ Public endpoints are read-only and return published content only, without staff 
 
 | Method and path | Notes |
 |---|---|
-| `GET /events` | Published events, soonest first, cursor-paginated (`cursor`, `limit`). Filters: `q`, `category` (slug, includes subcategories), `city` (slug), `dateFrom`, `dateTo`, `priceMin`, `priceMax` (paise), `includePast`. Each item has `fromPriceMinor`. |
+| `GET /events` | Published events, soonest first, cursor-paginated (`cursor`, `limit`). Filters: `q`, `category` (slug, includes subcategories), `city` (slug), `dateFrom`, `dateTo`, `priceMin`, `priceMax` (paise), `includePast`. Each item has `id` (the `eventId` that `POST /public/bookings` takes; added in Phase 12) and `fromPriceMinor`. The detail (`GET /events/{slug}`) also has `id`. |
 | `GET /events/{slug}` | One published event with venue, schedule, gallery, active ticket types (`onSale` per type) and SEO fields. Unpublished or archived events return 404. |
 | `GET /cities`, `GET /categories`, `GET /tags` | Active reference data |
 | `GET /media/{id}` | Image bytes. Headers: `Cache-Control: public, max-age=31536000, immutable`, an ETag, `nosniff`, and `Cross-Origin-Resource-Policy: cross-origin` |

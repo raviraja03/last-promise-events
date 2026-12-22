@@ -145,8 +145,11 @@ export class ChannelProviders {
 
   constructor(@Inject(APP_CONFIG) config: AppConfig, email: EmailChannelProvider) {
     this.email = email;
-    this.sms = new FakeChannelProvider(`${config.notifications.smsProvider}-sms`, config.isProduction);
-    this.push = new FakeChannelProvider(`${config.notifications.pushProvider}-push`, config.isProduction);
+    // Staging (D30) lets the fakes accept messages, so SMS and push flows can be exercised end to end.
+    // Real production refuses them: no message silently disappears into a fake.
+    const refuse = config.isProduction && !config.isStaging;
+    this.sms = new FakeChannelProvider(`${config.notifications.smsProvider}-sms`, refuse);
+    this.push = new FakeChannelProvider(`${config.notifications.pushProvider}-push`, refuse);
   }
 
   for(channel: Channel): ChannelProvider {

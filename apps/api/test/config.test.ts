@@ -120,9 +120,103 @@ describe("configuration", () => {
 
   it("configures media storage (local driver outside production only)", () => {
     const config = loadConfig({});
-    assert.deepEqual(config.media, { storage: "local", localDir: ".media-local", maxBytes: 5 * 1024 * 1024 });
+    assert.deepEqual(config.media, {
+      storage: "local",
+      localDir: ".media-local",
+      maxBytes: 5 * 1024 * 1024,
+      s3: null,
+    });
     assert.equal(problemsOf({ MEDIA_MAX_BYTES: "100" }).length, 1);
-    assert.equal(problemsOf({ MEDIA_STORAGE: "s3" }).length, 1);
+    assert.deepEqual(problemsOf({ MEDIA_STORAGE: "s3" }), ["S3_BUCKET: is required with MEDIA_STORAGE=s3"]);
+  });
+
+  it("configures S3 storage (D30): bucket required, keys in pairs, a key prefix in production and staging", () => {
+    const config = loadConfig({
+      MEDIA_STORAGE: "s3",
+      S3_BUCKET: "lpe-staging-media",
+      S3_ENDPOINT: "http://127.0.0.1:9000",
+      S3_FORCE_PATH_STYLE: "true",
+      S3_ACCESS_KEY_ID: "minio-user",
+      S3_SECRET_ACCESS_KEY: "minio-secret-value",
+      S3_KEY_PREFIX: "staging",
+    });
+    assert.deepEqual(config.media.s3, {
+      bucket: "lpe-staging-media",
+      region: "ap-south-1",
+      endpoint: "http://127.0.0.1:9000",
+      forcePathStyle: true,
+      accessKeyId: "minio-user",
+      secretAccessKey: "minio-secret-value",
+      keyPrefix: "staging",
+    });
+    assert.deepEqual(problemsOf({ MEDIA_STORAGE: "s3", S3_BUCKET: "b-1", S3_ACCESS_KEY_ID: "only-one" }), [
+      "S3_SECRET_ACCESS_KEY: S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are set together or not at all",
+    ]);
+    assert.equal(problemsOf({ MEDIA_STORAGE: "s3", S3_BUCKET: "Bad_Bucket" }).length, 1);
+    assert.equal(problemsOf({ MEDIA_STORAGE: "s3", S3_BUCKET: "b-1", S3_ENDPOINT: "ftp://x" }).length, 1);
+    assert.ok(
+      problemsOf({
+        ...PRODUCTION_READY_EXCEPT_PROVIDERS,
+        MEDIA_STORAGE: "s3",
+        S3_BUCKET: "lpe-media",
+      }).includes('S3_KEY_PREFIX: is required in production and staging (e.g. "production" or "staging")'),
+    );
+  });
+
+  it("runs staging as production plus the gateway's test mode (APP_ENV=staging, D30)", () => {
+    const staging = {
+      ...PRODUCTION_READY_EXCEPT_PROVIDERS,
+      APP_ENV: "staging",
+      EMAIL_TRANSPORT: "smtp",
+      SMTP_HOST: "smtp.example.com",
+      EMAIL_FROM: "Staging <no-reply@example.com>",
+      MEDIA_STORAGE: "s3",
+      S3_BUCKET: "lpe-staging-media",
+      S3_KEY_PREFIX: "staging",
+    };
+    // The fake gateway is allowed, but only with a persistent webhook secret.
+    assert.deepEqual(problemsOf(staging), [
+      "PAYMENT_FAKE_WEBHOOK_SECRET: is required in staging (the gateway's test mode)",
+    ]);
+    const config = loadConfig({ ...staging, PAYMENT_FAKE_WEBHOOK_SECRET: "w".repeat(40) });
+    assert.equal(config.isProduction, true);
+    assert.equal(config.isStaging, true);
+    assert.equal(config.environment, "staging");
+    assert.equal(config.swagger.enabled, false);
+    assert.ok(productionWarnings(config).some((warning) => warning.startsWith("APP_ENV=staging")));
+    // Every other production rule still applies in staging.
+    assert.ok(
+      problemsOf({ ...staging, EMAIL_TRANSPORT: "dev-outbox" }).some((p) => p.startsWith("EMAIL_TRANSPORT")),
+    );
+    assert.ok(problemsOf({ ...staging, MEDIA_STORAGE: "local" }).some((p) => p.startsWith("MEDIA_STORAGE")));
+    assert.ok(
+      problemsOf({ ...staging, ADMIN_WEB_BASE_URL: "http://a.example.com" }).some((p) =>
+        p.startsWith("ADMIN_WEB_BASE_URL"),
+      ),
+    );
+    // Production is never relaxed: APP_ENV=production (or unset) still refuses the fake gateway.
+    for (const appEnv of [{ APP_ENV: "production" }, {}]) {
+      const env = { ...staging, ...appEnv, PAYMENT_FAKE_WEBHOOK_SECRET: "w".repeat(40) } as Record<
+        string,
+        string
+      >;
+      if (!("APP_ENV" in appEnv)) delete env.APP_ENV;
+      assert.deepEqual(problemsOf(env), [
+        "PAYMENT_PROVIDER: the fake gateway is refused in production; configure the approved gateway first (D6)",
+      ]);
+    }
+    assert.deepEqual(problemsOf({ APP_ENV: "staging" }), ["APP_ENV: is only used with NODE_ENV=production"]);
+    assert.equal(loadConfig({}).environment, "development");
+    assert.equal(loadConfig({ NODE_ENV: "test" }).environment, "test");
+  });
+
+  it("splits the API and the worker by APP_ROLE (D30)", () => {
+    const defaults = loadConfig({});
+    assert.equal(defaults.role, "all");
+    assert.deepEqual(defaults.worker, { healthHost: "127.0.0.1", healthPort: 4101 });
+    assert.equal(loadConfig({ APP_ROLE: "api" }).role, "api");
+    assert.equal(loadConfig({ APP_ROLE: "worker", WORKER_HEALTH_PORT: "4201" }).worker.healthPort, 4201);
+    assert.equal(problemsOf({ APP_ROLE: "both" }).length, 1);
   });
 
   it("configures bookings and the fake payment gateway (D25)", () => {

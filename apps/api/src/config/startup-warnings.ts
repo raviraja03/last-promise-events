@@ -7,6 +7,12 @@ import type { AppConfig } from "./env.schema.js";
 export function productionWarnings(config: AppConfig): string[] {
   if (!config.isProduction) return [];
   const warnings: string[] = [];
+  if (config.isStaging) {
+    warnings.push(
+      "APP_ENV=staging: the fake payment gateway (test mode) and its checkout simulator are enabled. " +
+        "Never point real customers or production DNS at this deployment.",
+    );
+  }
   if (config.http.trustProxy === false) {
     warnings.push(
       "TRUST_PROXY is false: the API sees every request as coming from the admin web server or the reverse " +

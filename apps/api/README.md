@@ -62,6 +62,8 @@ Swagger UI: `http://127.0.0.1:4000/api/v1/docs` (off in production unless `SWAGG
 | ----------------------------------- | ----------------------------------------------------------------------------------------- |
 | `dev`                               | Generate the Prisma client, then `tsc --watch` + `node --watch`                           |
 | `build` / `start`                   | Compile to `dist/` / run `dist/main.js`                                                   |
+| `start:worker`                      | Run `dist/worker.js`: notification delivery and the hold sweep, no HTTP routes (D30.2)    |
+| `check:env`                         | Validate the environment for `APP_ROLE` and print names and rules, never values (D30.5)  |
 | `typecheck`, `lint`, `format:check` | Static checks                                                                             |
 | `test`                              | Compile and run unit and HTTP tests with `node --test` (no database needed)               |
 | `openapi`                           | Build and write `openapi.json`                                                            |

@@ -1,15 +1,17 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 
 /**
  * Object storage port (D5: built against the S3 API's shape: put/get by key). The local-disk driver is
- * for development and tests; production refuses to start with it (config). An S3 driver implementing
- * the same interface arrives when the bucket is provisioned (D15, gate G0).
+ * for development and tests; production and staging refuse to start with it (config). S3Storage
+ * (s3-storage.ts, D30) is the deployed driver.
  */
 export interface ObjectStorage {
   put(key: string, bytes: Buffer, contentType: string): Promise<void>;
   /** The object's bytes, or null when there is no such object. */
   get(key: string): Promise<Buffer | null>;
+  /** Readiness probe: resolves when the store is usable, throws otherwise. */
+  check(): Promise<void>;
 }
 
 export const OBJECT_STORAGE = Symbol("OBJECT_STORAGE");
@@ -44,6 +46,15 @@ export class LocalDiskStorage implements ObjectStorage {
     const temporary = `${path}.${process.pid}.tmp`;
     await writeFile(temporary, bytes, { flag: "wx" });
     await rename(temporary, path);
+  }
+
+  /** Usable unless the path exists and is not a folder (the folder is created on the first write). */
+  async check(): Promise<void> {
+    try {
+      if (!(await stat(this.root)).isDirectory()) throw new Error("media folder is not a directory");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
   }
 
   async get(key: string): Promise<Buffer | null> {

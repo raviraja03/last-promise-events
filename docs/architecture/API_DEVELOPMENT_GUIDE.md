@@ -276,7 +276,7 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 - **Client IP:** `TRUST_PROXY` defaults to `false`. Behind nginx on the same host set `loopback`; `true` is refused, because it would let clients spoof `X-Forwarded-For` (the RISK-S04 lesson).
 - JSON body limit: `BODY_LIMIT` (default `100kb`; over it is `413`).
 - Only JSON bodies are accepted, except for two routes, listed in `RAW_UPLOAD_ROUTES` in `app.setup.ts`. `POST /api/v1/admin/crm/attachments` takes a raw PDF or image the same way (D24.9). `POST /api/v1/admin/media` takes the **raw image bytes** (`image/jpeg`, `image/png`, `image/webp` or `application/octet-stream`), up to `MEDIA_MAX_BYTES`. The service then reads the real type and dimensions from the bytes (`media/image-sniff.ts`). Add any new raw-body route to that exemption in `app.setup.ts` explicitly, never by widening the content-type rule.
-- **Object storage:** modules store files through the `ObjectStorage` port (`OBJECT_STORAGE`, `src/infrastructure/storage/`), never the file system directly. The local-disk driver is for development; production refuses to start with `MEDIA_STORAGE=local` (D15, RISK-T16).
+- **Object storage:** modules store files through the `ObjectStorage` port (`OBJECT_STORAGE`, `src/infrastructure/storage/`), never the file system directly. The local-disk driver is for development; production and staging refuse to start with `MEDIA_STORAGE=local` (D15). `MEDIA_STORAGE=s3` uses `S3Storage` (`@aws-sdk/client-s3`, D30.3): keys are `<S3_KEY_PREFIX>/<key>`, a missing object reads as `null`, and `check()` (HeadBucket) feeds readiness. Live test: set `TEST_S3_*` and run `test/storage-s3.test.ts`.
 
 ## 11. Security headers and CORS
 
@@ -313,7 +313,8 @@ POSTs for checkout, payment, refund, coupon redemption and check-in require an `
 ## 15. Health and shutdown
 
 - `GET /api/v1/health/live`: process up (no dependency checks).
-- `GET /api/v1/health/ready`: `SELECT 1` within `DATABASE_READY_TIMEOUT_MS`; `503 SERVICE_UNAVAILABLE` with a `details` entry ("database is not configured", "database is unreachable" or "database did not respond in time"). Restrict it to the internal network at nginx.
+- `GET /api/v1/health/ready`: `SELECT 1` within `DATABASE_READY_TIMEOUT_MS`; `503 SERVICE_UNAVAILABLE` with a `details` entry ("database is not configured", "database is unreachable" or "database did not respond in time"). Since D30.4 it also checks Redis (when `REDIS_URL` is set) and object storage, each time-boxed ("redis is unreachable", "storage is unreachable"). Restrict it to the internal network at nginx.
+- The worker (`APP_ROLE=worker`, `dist/worker.js`) has no HTTP API; it answers `GET /health/live` and `/health/ready` on `WORKER_HEALTH_HOST:WORKER_HEALTH_PORT` (loopback, default 4101). With `APP_ROLE=api` the API runs no notification consumer and no hold sweep (D30.2).
 - On `SIGTERM`/`SIGINT` the server stops accepting connections, finishes in-flight requests, disconnects Prisma and exits; it is forced out after `SHUTDOWN_TIMEOUT_MS`. Keep-alive is 65 s so nginx never reuses a socket the API has closed.
 
 ## 16. Coexistence with the Next.js API (strangler migration)

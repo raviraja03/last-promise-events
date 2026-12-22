@@ -585,6 +585,17 @@ describe("bookings, holds and the fake payment gateway (Phase 7)", () => {
     ) as unknown as { orderReference: string; attemptCount: number }[];
     assert.equal(listed.length, 1);
     assert.equal(listed[0]!.attemptCount, attempts.length);
+    // Searching bookings by reference finds that booking only: the reference's digits are not a
+    // phone search (Phase 12 E2E defect UAT-D1).
+    const other = await bookOne(ids.jaipurEvent, ids.general, 1);
+    const found = expectOk(
+      await api.get(`/admin/bookings?q=${created.booking.reference}`, sa.accessToken),
+    ) as unknown as { reference: string }[];
+    assert.deepEqual(
+      found.map((row) => row.reference),
+      [created.booking.reference],
+      `not ${other.booking.reference}`,
+    );
     // A late failure event for a confirmed booking changes nothing.
     expectOk(await pay(gatewayOrder, { outcome: "failed" }));
     assert.equal((await orderOf(created.booking.reference)).status, "CONFIRMED");

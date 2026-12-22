@@ -151,9 +151,10 @@ const simulateSchema = z.object({
 const providerOrderParam = z.object({ providerOrderId: z.string().regex(/^fake_order_[A-Za-z0-9_-]{12}$/) });
 
 /**
- * DEVELOPMENT ONLY: stands in for the gateway's hosted checkout page. It plays the buyer's payment on
- * the fake gateway and delivers the signed webhook through the real webhook path. Answers 404 in
- * production or with any other gateway; production refuses the fake gateway at startup anyway.
+ * DEVELOPMENT AND STAGING ONLY: stands in for the gateway's hosted checkout page. It plays the buyer's
+ * payment on the fake gateway and delivers the signed webhook through the real webhook path. Answers 404
+ * in production or with any other gateway; production refuses the fake gateway at startup anyway.
+ * Staging (APP_ENV=staging, D30) keeps it as the gateway's test mode.
  */
 @ApiExcludeController()
 @Public()
@@ -176,7 +177,7 @@ export class FakeGatewayDevController {
     @Param({ schema: providerOrderParam }) params: z.output<typeof providerOrderParam>,
     @Body({ schema: simulateSchema }) body: z.output<typeof simulateSchema>,
   ) {
-    if (this.config.isProduction || this.config.payments.provider !== "fake")
+    if ((this.config.isProduction && !this.config.isStaging) || this.config.payments.provider !== "fake")
       throw new ApiException(ErrorCode.NOT_FOUND);
     const simulated = this.fake.simulatePayment(params.providerOrderId, body);
     if (!simulated) throw new ApiException(ErrorCode.NOT_FOUND);

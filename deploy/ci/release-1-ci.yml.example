@@ -1,0 +1,59 @@
+# GitHub Actions CI for the Admin Panel and API track (ADR-010 §6, D30). INACTIVE TEMPLATE.
+# To activate (needs founder approval, and agreement with the customer-web developer because the
+# workflow runs on every push to the repository): copy to .github/workflows/release-1-ci.yml.
+# Deploys stay manual (release.sh on the server); this workflow only gates merges.
+name: release-1-ci
+
+on:
+  pull_request:
+    paths: ["apps/api/**", "apps/admin-web/**", "packages/**", "prisma/**", "deploy/**", "package-lock.json"]
+  push:
+    branches: ["release-1/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Lint, typecheck, test, build (API on PGlite; admin-web; shared packages)
+        run: npx turbo run lint typecheck test build --filter=api --filter=admin-web --filter=./packages/*
+      - name: API tests against real PostgreSQL (a database per suite)
+        run: npm test --workspace apps/api
+        env:
+          TEST_POSTGRES_URL: postgresql://ci:ci-only-password@127.0.0.1:5432/postgres
+      - name: OpenAPI contract is current (the openapi-contract test also checks this)
+        run: |
+          npm run openapi --workspace apps/api
+          git diff --exit-code apps/api/openapi.json
+      - name: Dependency audit (critical fails; highs are reviewed against the accepted list, D29.6)
+        run: npm audit --audit-level=critical
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy scripts parse
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck -S warning deploy/scripts/*.sh

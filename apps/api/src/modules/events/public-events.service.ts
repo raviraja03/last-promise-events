@@ -85,6 +85,8 @@ export class PublicEventsService {
       const prices = row.ticketTypes.map((ticket) => ticket.priceMinor);
       const from = prices.length > 0 ? prices.reduce((min, price) => (price < min ? price : min)) : null;
       return {
+        // The id is what POST /public/bookings takes as eventId (Phase 12 handover).
+        id: row.id,
         slug: row.slug,
         title: row.title,
         summary: row.summary,
@@ -119,6 +121,7 @@ export class PublicEventsService {
     if (!row) throw new ApiException(ErrorCode.NOT_FOUND);
     const now = Date.now();
     return {
+      id: row.id,
       slug: row.slug,
       title: row.title,
       summary: row.summary,

@@ -731,6 +731,9 @@ describe("event catalogue and CMS (Phase 5)", () => {
     assert.equal(listing.body.meta.nextCursor, null);
     const detail = expectOk(await api.get("/public/events/jaipur-sunset-sessions"));
     assert.equal(detail.title, "Jaipur Sunset Sessions 2027");
+    // Both public views carry the id that POST /public/bookings takes as eventId (Phase 12).
+    assert.equal(detail.id, ids.event);
+    assert.ok((cards as unknown as { id: string }[]).some((card) => card.id === ids.event));
     assert.deepEqual(
       detail.ticketTypes.map((ticket: { name: string }) => ticket.name),
       ["General"],

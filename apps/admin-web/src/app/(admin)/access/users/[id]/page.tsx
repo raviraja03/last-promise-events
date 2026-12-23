@@ -4,7 +4,6 @@ import {
   assignRole,
   changeStaffStatus,
   resendInvitation,
-  resetStaffMfa,
   revokeOverride,
   revokeRole,
   revokeScope,
@@ -109,11 +108,6 @@ export default async function StaffMemberPage({ params }: PageProps<"/access/use
             <dl className={styles.definition}>
               <dt>Department</dt>
               <dd>{staff.department?.name ?? "—"}</dd>
-              <dt>Two-step verification</dt>
-              <dd>
-                {staff.mfaEnabled ? "Set up" : "Not set up"}
-                {staff.mfaRequired && !staff.mfaEnabled ? " (required: set up at next sign-in)" : ""}
-              </dd>
               <dt>Last sign-in</dt>
               <dd>{formatDateTime(staff.lastLoginAt)}</dd>
               <dt>Created</dt>
@@ -445,21 +439,6 @@ export default async function StaffMemberPage({ params }: PageProps<"/access/use
               </details>
             ) : null}
           </Card>
-
-          {may("rbac.users.mfa_reset") && session.isSuperAdmin && staff.mfaEnabled ? (
-            <Card
-              title="Reset two-step verification"
-              description="For a lost phone. Only a Super Admin can do this; it signs them out and they set up a new authenticator."
-            >
-              <ActionForm
-                action={resetStaffMfa}
-                variant="danger"
-                submitLabel="Reset MFA"
-                confirmMessage="Reset this person's two-step verification?"
-                fields={[staffId, REASON_FIELD]}
-              />
-            </Card>
-          ) : null}
         </div>
       </div>
     </>

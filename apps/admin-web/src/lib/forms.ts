@@ -5,8 +5,6 @@ export type FormState = {
   fieldErrors?: Record<string, string[] | undefined>;
   /** Set when the action completed and the form should show its result instead of resetting. */
   done?: boolean;
-  /** Shown once after MFA enrolment, never stored by admin-web. */
-  recoveryCodes?: string[];
   continueHref?: string;
   /** Submitted values to show again after a refused submission (never secrets such as passwords). */
   values?: Record<string, string>;

@@ -11,7 +11,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/re
   return (
     <AuthPanel
       title="Choose a new password"
-      lead="Every signed-in session will be signed out. Two-step verification stays as it is."
+      lead="Every signed-in session will be signed out."
     >
       <ActionForm
         action={resetPassword}

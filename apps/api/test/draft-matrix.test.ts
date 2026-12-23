@@ -10,7 +10,7 @@ import { PERMISSIONS, ROLE_TEMPLATES } from "../src/modules/rbac/index.js";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 
 /** Kept for Super Admin in the draft (RBAC_DRAFT_ROLE_MATRIX.md, "Reserved for Super Admin"). */
-const SUPER_ADMIN_ONLY = new Set(["rbac.roles.manage", "rbac.overrides.manage", "rbac.users.mfa_reset"]);
+const SUPER_ADMIN_ONLY = new Set(["rbac.roles.manage", "rbac.overrides.manage"]);
 
 describe("draft role matrix (D9, not applied)", () => {
   it("matches docs/architecture/RBAC_DRAFT_ROLE_MATRIX.md exactly", () => {

@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { Request } from "express";
 
 import type { Principal } from "../../common/auth/index.js";
-import { AuthzService, requiresMfa } from "../rbac/index.js";
+import { AuthzService } from "../rbac/index.js";
 import { StaffSessionsService } from "./staff-sessions.service.js";
 
 /** Injection token for the active Authenticator. */
@@ -44,10 +44,7 @@ export class StaffAuthenticator implements Authenticator {
     const session = await this.sessions.resolveAccess(token);
     if (!session || session.staff.status !== "ACTIVE") return null;
 
-    const loaded = await this.authz.loadGrantSet(session.staffId, { active: true, mfaSatisfied: true });
-    // A session exists only after a completed sign-in, which includes the second factor whenever the
-    // account has one. If MFA became required since, without enrolment, nothing is allowed (deny).
-    const set = { ...loaded, mfaSatisfied: session.staff.mfaEnabledAt !== null || !requiresMfa(loaded) };
+    const set = await this.authz.loadGrantSet(session.staffId, { active: true });
     return {
       kind: "staff",
       id: session.staffId,

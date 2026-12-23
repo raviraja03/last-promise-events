@@ -47,7 +47,6 @@ export interface Grant {
 export interface GrantSet {
   readonly staffId: string;
   readonly active: boolean;
-  readonly mfaSatisfied: boolean;
   readonly isSuperAdmin: boolean;
   readonly roleKeys: readonly string[];
   readonly allows: readonly Grant[];
@@ -80,7 +79,7 @@ export interface ScopeFilter {
 }
 
 export type DecisionReason =
-  "INACTIVE" | "MFA_REQUIRED" | "SUPER_ADMIN" | "EXPLICIT_DENY" | "NO_GRANT" | "OUT_OF_SCOPE" | "GRANTED";
+  "INACTIVE" | "SUPER_ADMIN" | "EXPLICIT_DENY" | "NO_GRANT" | "OUT_OF_SCOPE" | "GRANTED";
 
 export interface Decision {
   readonly allowed: boolean;
@@ -163,7 +162,6 @@ export function areaContains(area: ScopeArea, staffId: string, resource: Resourc
 
 export function evaluate(set: GrantSet, permissionKey: string, resource?: ResourceRef): Decision {
   if (!set.active) return { allowed: false, reason: "INACTIVE", matched: [] };
-  if (!set.mfaSatisfied) return { allowed: false, reason: "MFA_REQUIRED", matched: [] };
   if (set.isSuperAdmin) {
     const all: ScopeArea = { ...EMPTY_AREA, global: true };
     return {
@@ -220,7 +218,7 @@ export interface GrantRequest {
  * within the delegator's own allowed IDs.
  */
 export function withinCeiling(delegator: GrantSet, request: GrantRequest): boolean {
-  if (!delegator.active || !delegator.mfaSatisfied) return false;
+  if (!delegator.active) return false;
   if (delegator.isSuperAdmin) return true;
   const globallyDenied = areaOf(
     delegator,

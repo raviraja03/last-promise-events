@@ -11,7 +11,7 @@ await runCli(async () => {
   const prisma = openCliDatabase();
   try {
     process.stdout.write(
-      "Create the first Super Admin. MFA (an authenticator app) is set up at the first sign-in.\n",
+      "Create the first Super Admin.\n",
     );
     const email = await prompt("E-mail: ");
     const fullName = await prompt("Full name: ");
@@ -19,7 +19,7 @@ await runCli(async () => {
     const again = await promptHidden("Repeat the password: ");
     if (password !== again) throw new BootstrapRefused("The passwords do not match. Nothing was created.");
     const created = await createFirstSuperAdmin(prisma, { email, fullName, password });
-    process.stdout.write(`Super Admin created for ${created.email}. Sign in to admin-web to set up MFA.\n`);
+    process.stdout.write(`Super Admin created for ${created.email}. You can now sign in to admin-web.\n`);
   } finally {
     await prisma.$disconnect();
   }

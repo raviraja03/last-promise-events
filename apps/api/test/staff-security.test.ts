@@ -94,7 +94,6 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",
-        STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
       },
     });
     api = new StaffApi(running.baseUrl);
@@ -176,78 +175,24 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
     );
   });
 
-  it("MFA enrolment is mandatory for a Super Admin before any session exists", async () => {
+  it("a Super Admin signs in with the password alone; the MFA endpoints are gone (D31)", async () => {
     const login = await api.post("/admin/auth/login", { email: sa1.email, password: sa1.password });
-    assert.equal(login.status, 200);
-    assert.equal(login.body.data.status, "MFA_ENROLMENT_REQUIRED");
-    assert.equal(login.body.data.accessToken, undefined);
-    const challengeToken = login.body.data.challengeToken as string;
-    // An enrolment challenge is not a sign-in challenge.
-    expectError(
-      await api.post("/admin/auth/mfa/verify", { challengeToken, code: "123456" }),
-      400,
-      "INVALID_TOKEN",
-    );
-    const start = await api.post("/admin/auth/mfa/enrol/start", { challengeToken });
-    assert.match(start.body.data.otpauthUri as string, /^otpauth:\/\/totp\//);
-    expectError(
-      await api.post("/admin/auth/mfa/enrol/confirm", { challengeToken, code: "000000" }),
-      401,
-      "INVALID_CREDENTIALS",
-    );
-    sa1.secret = start.body.data.secret as string;
-    const confirm = await api.post("/admin/auth/mfa/enrol/confirm", { challengeToken, code: sa1.nextCode() });
-    assert.equal(confirm.status, 200, JSON.stringify(confirm.body));
-    assert.equal((confirm.body.data.recoveryCodes as string[]).length, 10);
-    sa1.recoveryCodes = confirm.body.data.recoveryCodes as string[];
-    sa1.adopt(confirm.body.data);
-    // The challenge is single use.
-    expectError(
-      await api.post("/admin/auth/mfa/enrol/confirm", { challengeToken, code: "000000" }),
-      400,
-      "INVALID_TOKEN",
-    );
+    assert.equal(login.status, 200, JSON.stringify(login.body));
+    assert.equal(login.body.data.status, "AUTHENTICATED");
+    assert.equal(login.body.data.challengeToken, undefined);
+    assert.equal(login.body.data.recoveryCodes, undefined);
+    sa1.adopt(login.body.data);
 
     const session = await api.get("/admin/auth/session", sa1.accessToken);
     assert.equal(session.status, 200);
     assert.equal(session.body.data.isSuperAdmin, true);
-    assert.equal(session.body.data.staff.mfaEnabled, true);
+    assert.equal(session.body.data.staff.mfaEnabled, undefined);
     assert.equal((session.body.data.permissions as string[]).length, PERMISSION_KEYS.length);
     sa1.id = session.body.data.staff.id as string;
-  });
 
-  it("MFA sign-in: wrong and replayed codes fail; a recovery code works once", async () => {
-    const challenge = async () =>
-      (await api.post("/admin/auth/login", { email: sa1.email, password: sa1.password })).body.data;
-    const first = await challenge();
-    assert.equal(first.status, "MFA_REQUIRED");
-    expectError(
-      await api.post("/admin/auth/mfa/verify", { challengeToken: first.challengeToken, code: "000000" }),
-      401,
-      "INVALID_CREDENTIALS",
-    );
-    // The code accepted at enrolment cannot be used again.
-    const { totpAt } = await import("../src/infrastructure/security/index.js");
-    const replayed = totpAt(sa1.secret!, sa1.lastStep * 30_000);
-    expectError(
-      await api.post("/admin/auth/mfa/verify", { challengeToken: first.challengeToken, code: replayed }),
-      401,
-      "INVALID_CREDENTIALS",
-    );
-
-    const recoveryCode = sa1.recoveryCodes.shift()!;
-    const ok = await api.post("/admin/auth/mfa/verify", {
-      challengeToken: first.challengeToken,
-      recoveryCode,
-    });
-    assert.equal(ok.status, 200);
-    assert.equal(ok.body.data.status, "AUTHENTICATED");
-    const second = await challenge();
-    expectError(
-      await api.post("/admin/auth/mfa/verify", { challengeToken: second.challengeToken, recoveryCode }),
-      401,
-      "INVALID_CREDENTIALS",
-    );
+    for (const path of ["/admin/auth/mfa/verify", "/admin/auth/mfa/enrol/start", "/admin/auth/mfa/enrol/confirm"]) {
+      expectError(await api.post(path, { challengeToken: "lpsc_x", code: "123456" }), 404, "NOT_FOUND");
+    }
   });
 
   it("onboards by invitation only: single-use link, password rules, no sign-in before acceptance", async () => {
@@ -298,9 +243,8 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
     expectError(await api.post("/admin/auth/invitations/inspect", { token }), 400, "INVALID_TOKEN");
   });
 
-  it("a Viewer signs in without MFA and is refused every protected route (403)", async () => {
+  it("a Viewer signs in and is refused every protected route (403)", async () => {
     await signIn(api, viewer);
-    assert.equal(viewer.secret, null, "Viewer is MFA-exempt (ADR-006 §5)");
     const session = await api.get("/admin/auth/session", viewer.accessToken);
     assert.deepEqual(session.body.data.permissions, []);
     assert.deepEqual(session.body.data.roleKeys, ["viewer"]);
@@ -309,7 +253,7 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
     expectError(await api.get("/admin/audit-logs", viewer.accessToken), 403, "FORBIDDEN");
   });
 
-  it("any role with grants makes MFA mandatory", async () => {
+  it("a role with grants signs in with the password alone", async () => {
     await createRole("access_manager", [
       { permissionKey: "rbac.users.read", scopeType: "GLOBAL" },
       { permissionKey: "rbac.users.manage", scopeType: "GLOBAL" },
@@ -320,9 +264,8 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
     await createRole("auditor", [{ permissionKey: "audit.read", scopeType: "GLOBAL" }]);
     manager.id = await invite(sa1, manager, "Access Manager", { roleIds: [roleIds.access_manager] });
     const login = await api.post("/admin/auth/login", { email: manager.email, password: manager.password });
-    assert.equal(login.body.data.status, "MFA_ENROLMENT_REQUIRED");
+    assert.equal(login.body.data.status, "AUTHENTICATED");
     await signIn(api, manager);
-    assert.ok(manager.secret);
   });
 
   it("blocks privilege escalation: Super Admin only, self-action, delegation ceiling, missing permission", async () => {
@@ -662,39 +605,17 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
     expectError(await api.get("/admin/auth/session", viewer.accessToken), 401, "UNAUTHENTICATED");
   });
 
-  it("MFA reset: only another Super Admin, and the account must re-enrol", async () => {
-    const override = await api.post(
-      `/admin/staff/${manager.id}/overrides`,
-      { permissionKey: "rbac.users.mfa_reset", scopeType: "GLOBAL", effect: "ALLOW", reason: REASON },
-      sa1.accessToken,
-    );
-    assert.equal(override.status, 201, JSON.stringify(override.body));
-    await signIn(api, manager);
+  it("has no MFA reset endpoint any more (D31)", async () => {
     expectError(
-      await api.post(`/admin/staff/${lead.id}/mfa/reset`, { reason: REASON }, manager.accessToken),
-      403,
-      "FORBIDDEN",
-      "SUPER_ADMIN_ONLY",
+      await api.post(`/admin/staff/${manager.id}/mfa/reset`, { reason: REASON }, sa1.accessToken),
+      404,
+      "NOT_FOUND",
     );
-    expectError(
-      await api.post(`/admin/staff/${sa1.id}/mfa/reset`, { reason: REASON }, sa1.accessToken),
-      403,
-      "FORBIDDEN",
-      "SELF_ACTION",
-    );
-
-    const reset = await api.post(`/admin/staff/${manager.id}/mfa/reset`, { reason: REASON }, sa1.accessToken);
-    assert.equal(reset.status, 200, JSON.stringify(reset.body));
-    expectError(await api.get("/admin/auth/session", manager.accessToken), 401, "UNAUTHENTICATED");
-    const login = await api.post("/admin/auth/login", { email: manager.email, password: manager.password });
-    assert.equal(login.body.data.status, "MFA_ENROLMENT_REQUIRED");
-    await signIn(api, manager);
   });
 
   it("protects the last active Super Admin", async () => {
     sa2.id = await invite(sa1, sa2, "Second Admin", { roleIds: [roleIds.super_admin] });
     await signIn(api, sa2);
-    assert.ok(sa2.secret, "Super Admin enrols MFA");
     // Only a Super Admin may grant Super Admin, and nobody may remove their own.
     const detail = await api.get(`/admin/staff/${sa2.id}`, sa2.accessToken);
     const own = (detail.body.data.roles as { assignmentId: string; role: { key: string } }[]).find(
@@ -737,14 +658,12 @@ describe("staff authentication and RBAC security (Phase 4)", () => {
       typeof value === "bigint" ? value.toString() : value,
     );
     assert.ok(!serialised.includes(PASSWORD));
-    assert.ok(!/lps[aripc]_[A-Za-z0-9_-]{43}/.test(serialised), "no token in the audit log");
+    assert.ok(!/lps[arip]_[A-Za-z0-9_-]{43}/.test(serialised), "no token in the audit log");
     await assert.rejects(prisma.client.$executeRaw`UPDATE admin_audit_logs SET action = 'tampered'`);
     await assert.rejects(prisma.client.$executeRaw`DELETE FROM admin_audit_logs`);
     // No secret material at rest in plain text.
     const sessions = await prisma.client.staffSession.findMany({ select: { accessTokenHash: true } });
     assert.ok(sessions.every((session) => /^[0-9a-f]{64}$/.test(session.accessTokenHash)));
-    const factor = await prisma.client.staffMfaFactor.findUniqueOrThrow({ where: { staffId: sa1.id } });
-    assert.ok(!factor.secretCipher.includes(sa1.secret!));
   });
 
   it("throttles sign-in attempts per client IP (429)", async () => {

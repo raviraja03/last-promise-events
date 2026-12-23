@@ -12,7 +12,6 @@ const PRODUCTION_READY_EXCEPT_PROVIDERS = {
   NODE_ENV: "production",
   DATABASE_URL: "postgresql://u@db/x",
   STAFF_AUTH_SECRET: "s".repeat(48),
-  STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
   ADMIN_WEB_BASE_URL: "https://admin.example.com",
   TICKET_QR_SECRET: "t".repeat(40),
 };
@@ -51,7 +50,6 @@ describe("configuration", () => {
   it("refuses to start in production without the database, staff secrets, https admin URL, email provider, S3 storage and a real payment gateway", () => {
     assert.deepEqual(problemsOf({ NODE_ENV: "production" }), [
       "STAFF_AUTH_SECRET: is required in production",
-      "STAFF_MFA_ENCRYPTION_KEY: is required in production",
       "TICKET_QR_SECRET: is required in production",
       "EMAIL_TRANSPORT: dev-outbox is refused in production; configure an email provider first (D7)",
       "MEDIA_STORAGE: local storage is refused in production; configure S3 storage first (D15)",
@@ -69,17 +67,9 @@ describe("configuration", () => {
 
   it("validates the staff auth secrets and generates per-process ones outside production", () => {
     assert.equal(problemsOf({ STAFF_AUTH_SECRET: "too-short" }).length, 1);
-    assert.equal(problemsOf({ STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") }).length, 1);
     const generated = loadConfig({});
-    assert.deepEqual([...generated.staffAuth.ephemeralSecrets].sort(), [
-      "STAFF_AUTH_SECRET",
-      "STAFF_MFA_ENCRYPTION_KEY",
-    ]);
-    assert.equal(generated.staffAuth.mfaEncryptionKey.length, 32);
-    const fixed = loadConfig({
-      STAFF_AUTH_SECRET: "x".repeat(40),
-      STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
-    });
+    assert.deepEqual([...generated.staffAuth.ephemeralSecrets], ["STAFF_AUTH_SECRET"]);
+    const fixed = loadConfig({ STAFF_AUTH_SECRET: "x".repeat(40) });
     assert.deepEqual(fixed.staffAuth.ephemeralSecrets, []);
     assert.equal(
       loadConfig({ ADMIN_WEB_BASE_URL: "https://admin.example.com/" }).adminWebBaseUrl,

@@ -43,7 +43,7 @@ export default async function AcceptInvitationPage({ searchParams }: PageProps<"
   return (
     <AuthPanel
       title={`Welcome, ${invitation.data.fullName}`}
-      lead={`Choose a password for ${invitation.data.email}. You will set up an authenticator app when you first sign in.`}
+      lead={`Choose a password for ${invitation.data.email}.`}
     >
       <ActionForm
         action={acceptInvitation}

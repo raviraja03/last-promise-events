@@ -205,9 +205,8 @@ These are the critical permissions:
 
 - `rbac.roles.manage`
 - `rbac.overrides.manage`
-- `rbac.users.mfa_reset`
 
-MFA reset also requires the actor to be a Super Admin (ADR-006 §5), whatever their grants.
+(`rbac.users.mfa_reset` was retired with staff MFA in D31.)
 
 Because of the delegation ceiling, an Admin can assign only roles whose grants they hold themselves. They can never assign Super Admin.
 
@@ -233,4 +232,4 @@ Because of the delegation ceiling, an Admin can assign only roles whose grants t
 18. Phase 9: who are the supervisors support tickets are escalated to? The draft has no support-manager role, so escalation goes to Admins.
 19. Phase 10: who may download CSV exports (`reports.export`, high risk)? The draft gives it to Admin, Sales Manager and Finance Manager (GLOBAL) and Event Manager (their cities), not to Marketing.
 20. Phase 10: should Admins see finance figures in reports? They do not hold `payments.read` in this draft, so their dashboard has no revenue section.
-21. Phase 10: should Viewers (read-only, MFA-exempt) see the dashboard? The draft says no, because reports aggregate CRM and booking data.
+21. Phase 10: should Viewers (read-only) see the dashboard? The draft says no, because reports aggregate CRM and booking data.

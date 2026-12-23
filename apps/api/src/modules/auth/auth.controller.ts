@@ -23,25 +23,6 @@ const REFRESH_LIMIT = { default: { limit: 30, ttl: 60_000 } };
 const emailSchema = z.email().max(320);
 const tokenSchema = z.string().trim().min(1).max(128);
 const loginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(256) });
-const verifySchema = z
-  .object({
-    challengeToken: tokenSchema,
-    code: z
-      .string()
-      .trim()
-      .regex(/^\d{6}$/, "Enter the 6-digit code")
-      .optional(),
-    recoveryCode: z.string().trim().min(10).max(24).optional(),
-  })
-  .refine((body) => Boolean(body.code) !== Boolean(body.recoveryCode), "Send either code or recoveryCode");
-const challengeSchema = z.object({ challengeToken: tokenSchema });
-const confirmSchema = z.object({
-  challengeToken: tokenSchema,
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, "Enter the 6-digit code"),
-});
 const refreshSchema = z.object({ refreshToken: tokenSchema });
 const forgotSchema = z.object({ email: emailSchema });
 const resetSchema = z.object({ token: tokenSchema, password: passwordSchema });
@@ -61,14 +42,7 @@ function tokenBody(tokens: IssuedTokens) {
 }
 
 function loginBody(result: LoginResult) {
-  if (result.status === "AUTHENTICATED") {
-    return {
-      status: result.status,
-      ...tokenBody(result.tokens),
-      ...(result.recoveryCodes ? { recoveryCodes: result.recoveryCodes } : {}),
-    };
-  }
-  return result;
+  return { status: result.status, ...tokenBody(result.tokens) };
 }
 
 @ApiTags("staff-auth")
@@ -85,48 +59,13 @@ export class AuthController {
   @Public()
   @Throttle(SIGN_IN_LIMIT)
   @ApiOperation({
-    summary: "Password sign-in. Answers AUTHENTICATED, MFA_REQUIRED or MFA_ENROLMENT_REQUIRED",
+    summary: "Password sign-in. Answers AUTHENTICATED with the session tokens (no second factor, D31)",
   })
   async login(
     @Ctx() context: RequestContext,
     @Body({ schema: loginSchema }) body: z.output<typeof loginSchema>,
   ) {
     return loginBody(await this.auth.login(context, body));
-  }
-
-  @Post("mfa/verify")
-  @HttpCode(200)
-  @Public()
-  @Throttle(SIGN_IN_LIMIT)
-  @ApiOperation({ summary: "Second step: a TOTP code or one recovery code" })
-  async verify(
-    @Ctx() context: RequestContext,
-    @Body({ schema: verifySchema }) body: z.output<typeof verifySchema>,
-  ) {
-    return loginBody(await this.auth.verifyMfa(context, body));
-  }
-
-  @Post("mfa/enrol/start")
-  @HttpCode(200)
-  @Public()
-  @Throttle(SIGN_IN_LIMIT)
-  @ApiOperation({ summary: "Mandatory first-time MFA setup: a new TOTP secret and otpauth URI" })
-  startEnrolment(@Body({ schema: challengeSchema }) body: z.output<typeof challengeSchema>) {
-    return this.auth.startEnrolment(body);
-  }
-
-  @Post("mfa/enrol/confirm")
-  @HttpCode(200)
-  @Public()
-  @Throttle(SIGN_IN_LIMIT)
-  @ApiOperation({
-    summary: "Confirms MFA setup with one code; returns the session and recovery codes (shown once)",
-  })
-  async confirmEnrolment(
-    @Ctx() context: RequestContext,
-    @Body({ schema: confirmSchema }) body: z.output<typeof confirmSchema>,
-  ) {
-    return loginBody(await this.auth.confirmEnrolment(context, body));
   }
 
   @Post("refresh")

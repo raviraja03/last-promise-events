@@ -98,7 +98,7 @@ worker health ─> 127.0.0.1:4101 (loopback only)
 12. Set up the first database and the first Super Admin. The pieces of each step that a release does not repeat are:
     - **Migrations:** `deploy/scripts/migrate.sh staging deploy`. It needs the backup marker; for a brand-new staging database, run `backup-db.sh` first anyway.
     - **RBAC registry:** `node apps/api/dist/cli/seed-rbac.js`.
-    - **Super Admin:** `node apps/api/dist/cli/seed-super-admin.js`. It is interactive, in a real terminal. MFA is set up at the first sign-in.
+    - **Super Admin:** `node apps/api/dist/cli/seed-super-admin.js`. It is interactive, in a real terminal.
     - **Approved draft role matrix:** apply it only with D9 approval: `seed-rbac-draft-matrix.js --apply --approved-by … --decision …`.
 
 ## 3. Deploying a release
@@ -200,7 +200,7 @@ deploy/scripts/migrate.sh staging deploy      # prisma migrate deploy, with conf
 - `deploy/scripts/check-env.sh <env>` validates the env files of the active release.
 - The API refuses to start on any invalid setting (zod, `ExecStartPre`), and so does admin-web (its `instrumentation.ts`).
 - Under `NODE_ENV=production` the API refuses:
-  - missing staff, MFA and QR secrets;
+  - missing staff and QR secrets;
   - the dev outbox;
   - local disk storage;
   - an http admin URL or http CORS origins;
@@ -215,7 +215,6 @@ Restart both the API and the worker after changing `api.env`.
 | Secret | Effect of rotating it | How |
 |---|---|---|
 | `STAFF_AUTH_SECRET` | Every staff session, invitation and reset link stops working; staff sign in again. | Change, restart. |
-| `STAFF_MFA_ENCRYPTION_KEY` | **Every enrolled authenticator becomes unreadable**; each staff member must have MFA reset and enrol again. | Only after a suspected leak, with a staff MFA reset plan. |
 | `TICKET_QR_SECRET` | **Every issued QR code stops scanning.** | Only after a suspected leak, with buyers' tickets reissued. Never near an event. |
 | `PAYMENT_FAKE_WEBHOOK_SECRET` (staging) | Pending fake payments must be simulated again. | Change, restart. |
 | Database, Redis, SMTP, S3 credentials | No user-visible effect if changed in step with the provider. | Create the new credential, update the env, restart, then revoke the old one. |

@@ -5,12 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import {
-  apiCookieOptions,
   clearedCookieWrites,
-  decodeMfaChallenge,
   DEV_SESSION_TTL_SECONDS,
-  encodeMfaChallenge,
-  MFA_CHALLENGE_COOKIE,
   SESSION_COOKIE,
   sessionCookieWrites,
   type SessionTokens,
@@ -44,12 +40,8 @@ const newPasswordSchema = z
     path: ["confirm"],
   });
 
-type LoginBody =
-  | ({ status: "AUTHENTICATED"; recoveryCodes?: string[] } & SessionTokens)
-  | { status: "MFA_REQUIRED" | "MFA_ENROLMENT_REQUIRED"; challengeToken: string; challengeExpiresAt: string };
-
-const MFA_CHALLENGE_SECONDS = 5 * 60;
-const MFA_ENROLMENT_SECONDS = 15 * 60;
+/** Password-only sign-in (D31: no second factor). */
+type LoginBody = { status: "AUTHENTICATED" } & SessionTokens;
 
 async function apiMode(): Promise<boolean> {
   return getServerEnv().ADMIN_AUTH_MODE === "api";
@@ -73,7 +65,6 @@ function clearCookies(store: Awaited<ReturnType<typeof cookies>>, names?: readon
 async function storeSession(tokens: SessionTokens): Promise<void> {
   const store = await cookies();
   for (const write of sessionCookieWrites(tokens)) store.set(write.name, write.value, write.options);
-  clearCookies(store, [MFA_CHALLENGE_COOKIE]);
 }
 
 async function clearSessionCookies(): Promise<void> {
@@ -81,7 +72,7 @@ async function clearSessionCookies(): Promise<void> {
   clearCookies(store);
 }
 
-/** Step 1: e-mail and password. apps/api decides whether MFA verification or enrolment comes next. */
+/** E-mail and password; a correct pair starts the session (D31). */
 export async function signInWithCredentials(_state: FormState, formData: FormData): Promise<FormState> {
   if (!(await apiMode())) return { message: "Credential sign-in is disabled in this mode.", tone: "warning" };
   // React resets the form after the action; echoing the email lets the field show it again.
@@ -105,100 +96,8 @@ export async function signInWithCredentials(_state: FormState, formData: FormDat
     }
     return { message: messageOf(result), tone: "danger", values };
   }
-  const body = result.data;
-  if (body.status === "AUTHENTICATED") {
-    await storeSession(body);
-    redirect(next);
-  }
-  const step = body.status === "MFA_REQUIRED" ? "verify" : "enrol";
-  (await cookies()).set(
-    MFA_CHALLENGE_COOKIE,
-    encodeMfaChallenge({ step, token: body.challengeToken }),
-    apiCookieOptions(step === "verify" ? MFA_CHALLENGE_SECONDS : MFA_ENROLMENT_SECONDS),
-  );
-  const query = next === "/" ? "" : `?next=${encodeURIComponent(next)}`;
-  redirect(step === "verify" ? `/login/mfa${query}` : `/login/mfa/setup${query}`);
-}
-
-async function readChallenge(step: "verify" | "enrol") {
-  const challenge = decodeMfaChallenge((await cookies()).get(MFA_CHALLENGE_COOKIE)?.value);
-  return challenge?.step === step ? challenge : null;
-}
-
-const EXPIRED_CHALLENGE: FormState = {
-  message: "This sign-in attempt has expired. Sign in again.",
-  tone: "warning",
-  continueHref: "/login",
-};
-
-/** Step 2: a 6-digit authenticator code, or one recovery code. */
-export async function verifyMfa(_state: FormState, formData: FormData): Promise<FormState> {
-  const challenge = await readChallenge("verify");
-  if (!challenge) return EXPIRED_CHALLENGE;
-  const entered = (field(formData, "code") ?? "").replace(/\s+/g, "");
-  if (!entered)
-    return { fieldErrors: { code: ["Enter the code from your authenticator app, or a recovery code."] } };
-  const proof = /^\d{6}$/.test(entered) ? { code: entered } : { recoveryCode: entered };
-  const result = await authApi<LoginBody>("/admin/auth/mfa/verify", {
-    body: { challengeToken: challenge.token, ...proof },
-  });
-  if (!result.ok) {
-    if (result.code === "INVALID_TOKEN") {
-      clearCookies(await cookies(), [MFA_CHALLENGE_COOKIE]);
-      return EXPIRED_CHALLENGE;
-    }
-    if (result.code === "INVALID_CREDENTIALS")
-      return { fieldErrors: { code: ["That code is not valid. Try the next code."] } };
-    return { message: messageOf(result), tone: "danger" };
-  }
-  if (result.data.status !== "AUTHENTICATED") return EXPIRED_CHALLENGE;
   await storeSession(result.data);
-  redirect(safeRedirectPath(formData.get("next")));
-}
-
-export type EnrolmentStart = { secret: string; otpauthUri: string } | { error: string } | null;
-
-/**
- * Mandatory first-time MFA set-up: a new authenticator secret for this sign-in. Read during render (it
- * changes no cookie); calling it again replaces the unconfirmed secret.
- */
-export async function startMfaEnrolment(): Promise<EnrolmentStart> {
-  const challenge = await readChallenge("enrol");
-  if (!challenge) return null;
-  const result = await authApi<{ secret: string; otpauthUri: string }>("/admin/auth/mfa/enrol/start", {
-    body: { challengeToken: challenge.token },
-  });
-  if (!result.ok) return result.code === "INVALID_TOKEN" ? null : { error: messageOf(result) };
-  return result.data;
-}
-
-/** Confirms the authenticator, starts the session and shows the recovery codes once. */
-export async function confirmMfaEnrolment(_state: FormState, formData: FormData): Promise<FormState> {
-  const challenge = await readChallenge("enrol");
-  if (!challenge) return EXPIRED_CHALLENGE;
-  const code = (field(formData, "code") ?? "").replace(/\s+/g, "");
-  if (!/^\d{6}$/.test(code))
-    return { fieldErrors: { code: ["Enter the 6-digit code from your authenticator app."] } };
-  const result = await authApi<LoginBody>("/admin/auth/mfa/enrol/confirm", {
-    body: { challengeToken: challenge.token, code },
-  });
-  if (!result.ok) {
-    if (result.code === "INVALID_TOKEN") return EXPIRED_CHALLENGE;
-    if (result.code === "INVALID_CREDENTIALS")
-      return {
-        fieldErrors: {
-          code: ["That code is not valid. Check the time on your phone and try the next code."],
-        },
-      };
-    return { message: messageOf(result), tone: "danger" };
-  }
-  if (result.data.status !== "AUTHENTICATED") return EXPIRED_CHALLENGE;
-  await storeSession(result.data);
-  return {
-    done: true,
-    recoveryCodes: result.data.recoveryCodes ?? [],
-    continueHref: safeRedirectPath(formData.get("next")),
-  };
+  redirect(next);
 }
 
 /** Always answers the same way (anti-enumeration, ADR-006). */
@@ -243,7 +142,7 @@ export async function acceptInvitation(_state: FormState, formData: FormData): P
   return submitNewPassword(
     "/admin/auth/invitations/accept",
     formData,
-    "Your account is ready. Sign in to set up your authenticator app.",
+    "Your account is ready. Sign in with your e-mail and new password.",
   );
 }
 

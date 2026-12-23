@@ -7,7 +7,6 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 export const TOKEN_PREFIX = {
   staffAccess: "lpsa_",
   staffRefresh: "lpsr_",
-  mfaChallenge: "lpsc_",
   invitation: "lpsi_",
   passwordReset: "lpsp_",
 } as const;

@@ -5,15 +5,11 @@ import {
   ACCESS_COOKIE_SKEW_SECONDS,
   ALL_SESSION_COOKIES,
   clearedCookieWrites,
-  decodeMfaChallenge,
-  encodeMfaChallenge,
   REFRESH_COOKIE,
   SESSION_COOKIE,
   sessionCookieWrites,
 } from "../src/lib/auth/cookies.ts";
 import { clientIpFrom, messageOf, roleLabelOf } from "../src/lib/auth/staff-api.ts";
-
-const TOKEN = `lpsc_${"a".repeat(43)}`;
 
 describe("staff session cookies", () => {
   it("are __Host-, HttpOnly, Secure, SameSite=Strict, and expire with the API's tokens", () => {
@@ -49,23 +45,6 @@ describe("staff session cookies", () => {
       absoluteExpiresAt: "2000-01-01T00:00:00Z",
     });
     assert.equal(access!.options.maxAge, 0);
-  });
-
-  it("round-trips the MFA challenge and rejects anything else", () => {
-    assert.deepEqual(decodeMfaChallenge(encodeMfaChallenge({ step: "enrol", token: TOKEN })), {
-      step: "enrol",
-      token: TOKEN,
-    });
-    for (const value of [
-      undefined,
-      "",
-      TOKEN,
-      `login.${TOKEN}`,
-      `verify.lpsa_${"a".repeat(43)}`,
-      `verify.${TOKEN}x`,
-    ]) {
-      assert.equal(decodeMfaChallenge(value), null, String(value));
-    }
   });
 
   it("are cleared with the attributes they were set with, so browsers accept the __Host- expiry", () => {

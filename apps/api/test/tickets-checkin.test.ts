@@ -201,7 +201,6 @@ describe("tickets, QR codes and check-in (Phase 8)", () => {
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",
-        STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString("base64"),
         PAYMENT_FAKE_WEBHOOK_SECRET: "test-only-fake-gateway-webhook-secret-0123456789",
         TICKET_QR_SECRET: "test-only-ticket-qr-secret-0123456789abcdefgh",
         BOOKING_SWEEP_INTERVAL_SECONDS: "0",

@@ -257,7 +257,7 @@ export const navigation: readonly NavGroup[] = [
         label: "Staff users",
         href: "/access/users",
         permission: "rbac.users.read",
-        description: "Staff accounts, invitations and MFA status.",
+        description: "Staff accounts, invitations and roles.",
       },
       {
         label: "Roles and permissions",

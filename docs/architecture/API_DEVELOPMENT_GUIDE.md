@@ -12,7 +12,7 @@ This guide is the contract for everyone who adds code to `apps/api`. It turns TR
 |---|---|
 | Runtime | NestJS 12.7 on Express 5, Node ≥ 24.7 (built-in Argon2id), TypeScript compiled by `tsc` to ESM (`module: nodenext`). No Nest CLI, no Jest. |
 | Modules | 19 domain modules (§3). `health`, `auth`, `users`, `rbac`, `audit`, `catalogue`, `events`, `media`, `cms`, `enquiries`, `crm`, `operations`, `bookings`, `payments`, `tickets`, `notifications`, `support` and `reports` have routes; `settings` is an empty boundary. |
-| Auth | **Staff authentication and RBAC are built (D22).** Sign-in, MFA, sessions, invitations, roles, overrides, scopes and audit (§8). Customer sign-in is not ported yet (D8). |
+| Auth | **Staff authentication and RBAC are built (D22).** Sign-in (password only since D31), sessions, invitations, roles, overrides, scopes and audit (§8). Customer sign-in is not ported yet (D8). |
 | Catalogue and CMS | **Built (D23).** Cities, categories, tags, venues, media library, events with schedule, gallery, ticket types and a review and publish workflow, CMS pages, banners, FAQs and testimonials, and a read-only public API. Reference: `CATALOGUE_CMS_API.md`. Ticket types also show held, sold and available seats (D25). |
 | Enquiries, CRM and operations | **Built (D24).** Enquiry triage, assignment and conversion; customer profiles with duplicate detection and merge; the lead pipeline; proposals with revisions; notes, follow-ups and private files; managed-event projects with team, tasks, run sheet, budget, expenses and incidents. Reference: `CRM_OPERATIONS_API.md`. No payment processing. |
 | Bookings and payments | **Built in test mode (D25).** Guest and staff bookings with seat holds, expiry and cancellation; a payment gateway port with a **fake gateway only**; signed, idempotent webhooks; reconciliation and issues. Totals are base prices (fee and GST 0, provisional). No real gateway (D6), fees, GST or refunds (D11). Reference: `BOOKINGS_PAYMENTS_API.md`. |
@@ -185,25 +185,21 @@ Unknown parameters are dropped by the schema. Never pass client input into `orde
 
 | Route | Policy | Purpose |
 |---|---|---|
-| `POST login` | public | Email and password. The answer is `AUTHENTICATED` (with tokens), `MFA_REQUIRED` or `MFA_ENROLMENT_REQUIRED` (with a 5 or 15 min `challengeToken`). |
-| `POST mfa/verify` | public | A TOTP `code`, or one `recoveryCode`. |
-| `POST mfa/enrol/start`, `mfa/enrol/confirm` | public | Mandatory first set-up: a secret and `otpauthUri`, then one code. Confirming returns tokens and 10 recovery codes, shown once. |
+| `POST login` | public | Email and password. The answer is `AUTHENTICATED` with tokens. There is no second factor (D31). |
 | `POST refresh` | public | Rotates the refresh token. Reuse after the 10 s grace window revokes the session (401 `SESSION_EXPIRED`). |
 | `POST logout`, `GET session`, `POST password/change` | self-service | Signed-in staff only. `session` returns the staff member, role keys, `isSuperAdmin` and effective permissions. |
 | `POST password/forgot`, `password/reset` | public | The same answer whether or not the account exists. A reset revokes every session. |
 | `POST invitations/inspect`, `invitations/accept` | public | Single-use invitation link (72 h). Accepting sets the first password. |
 
-**Tokens.** All tokens are opaque: 256 random bits with a type prefix (`lpsa_` access, `lpsr_` refresh, `lpsc_` MFA challenge, `lpsi_` invitation, `lpsp_` reset).
+**Tokens.** All tokens are opaque: 256 random bits with a type prefix (`lpsa_` access, `lpsr_` refresh, `lpsi_` invitation, `lpsp_` reset).
 
 - Only HMAC-SHA256 hashes are stored, each under a sub-key derived from `STAFF_AUTH_SECRET`.
-- TOTP secrets are AES-256-GCM encrypted with `STAFF_MFA_ENCRYPTION_KEY`.
-- A TOTP time step is accepted only once.
 - Callers send `Authorization: Bearer lpsa_…`; admin-web does this server to server.
 - Sessions: access 15 min, idle 30 min (sliding), absolute 12 h.
 
 **Account protection.**
 
-- Five failed sign-in steps (password or MFA) lock the account for 15 min.
+- Five failed sign-ins lock the account for 15 min.
 - An unknown email, a wrong password, a locked account and an inactive account all answer the same `401 INVALID_CREDENTIALS`, with one Argon2id verification each so timings match.
 - Per-IP throttles apply on top (D22.3). Behind nginx, set `TRUST_PROXY=loopback`; admin-web forwards the client IP.
 
@@ -218,7 +214,7 @@ A route with no policy is refused with `403` and logged. `test/architecture.test
 
 **Evaluation order** (`rbac/evaluator.ts`, pure and unit-tested):
 
-1. An inactive account, or one with MFA unsatisfied, is denied.
+1. An inactive account is denied.
 2. Super Admin (by its flag) is allowed.
 3. An explicit DENY override wins.
 4. No grant is a deny.
@@ -247,7 +243,7 @@ Scopes are `GLOBAL`, `DEPARTMENT`, `CITY`, `EVENT` (from `staff_access_scopes`),
 - Every mutation needs a `reason` (5–500 characters) and writes an `admin_audit_logs` row in the same transaction.
 - After commit the service publishes `staff.access-changed`. The `auth` module then revokes the affected sessions, and `users` bumps `permissions_version`.
 
-**Permission keys:** `<module>.<action>` or `<module>.<resource>.<action>`, lower-case with underscores inside a segment (for example `rbac.users.mfa_reset`), no wildcards.
+**Permission keys:** `<module>.<action>` or `<module>.<resource>.<action>`, lower-case with underscores inside a segment (for example `rbac.sessions.revoke`), no wildcards.
 
 - Keys are validated when the decorator is evaluated.
 - Add a key to the registry in the same change as the first route that requires it; that is when `npm run seed:rbac` syncs it.

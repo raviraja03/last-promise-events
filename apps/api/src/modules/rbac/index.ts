@@ -1,6 +1,6 @@
 // Public API of the rbac module. Other modules import from here only (ADR-004).
 export { AccessService } from "./access.service.js";
-export { type AccountState, AuthzService, requiresMfa } from "./authz.service.js";
+export { type AccountState, AuthzService } from "./authz.service.js";
 export {
   ASSIGNABLE_SCOPE_TYPES,
   type AssignableScopeType,
@@ -26,7 +26,7 @@ export {
 export { PermissionGuard } from "./permission.guard.js";
 export { RbacModule } from "./rbac.module.js";
 export { syncRbacRegistry, type SyncSummary } from "./rbac.sync.js";
-export { MFA_EXEMPT_ROLE_KEYS, ROLE_TEMPLATES, type RoleTemplate } from "./role-templates.js";
+export { ROLE_TEMPLATES, type RoleTemplate } from "./role-templates.js";
 export { grantSchema, reasonSchema } from "./roles.controller.js";
 // Kept for existing imports: the access decorators now live in common/auth.
 export {

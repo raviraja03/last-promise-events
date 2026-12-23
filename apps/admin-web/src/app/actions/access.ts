@@ -211,19 +211,6 @@ export async function revokeStaffSessions(_state: FormState, formData: FormData)
   );
 }
 
-export async function resetStaffMfa(_state: FormState, formData: FormData): Promise<FormState> {
-  const invalid = reasonError(formData);
-  if (invalid) return invalid;
-  const staffId = id(formData, "staffId");
-  return mutate(
-    "POST",
-    `/admin/staff/${staffId}/mfa/reset`,
-    { reason: id(formData, "reason") },
-    "MFA was reset. They set up a new authenticator at their next sign-in.",
-    staffPaths(staffId),
-  );
-}
-
 export async function createDepartment(_state: FormState, formData: FormData): Promise<FormState> {
   const invalid = reasonError(formData);
   if (invalid) return invalid;

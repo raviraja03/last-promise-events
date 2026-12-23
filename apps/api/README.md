@@ -6,7 +6,7 @@ NestJS 12 modular monolith (ADR-004) for Release 1. It serves the versioned JSON
 
 **Built for staff:**
 
-- password sign-in (Argon2id), TOTP MFA and recovery codes
+- password sign-in (Argon2id; no second factor since D31)
 - rotating sessions
 - invitations and password reset (to a development email outbox)
 - roles, grants, overrides, scopes and the append-only audit log

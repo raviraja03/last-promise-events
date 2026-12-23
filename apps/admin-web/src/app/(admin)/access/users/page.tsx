@@ -70,7 +70,7 @@ export default async function StaffUsersPage({ searchParams }: PageProps<"/acces
       <PageHeader
         eyebrow="Staff and Access"
         title="Staff users"
-        description="Staff accounts, invitations, roles and MFA status. You see the staff in your scope."
+        description="Staff accounts, invitations and roles. You see the staff in your scope."
       />
       <div className={styles.columns}>
         <Card title="Staff">
@@ -105,7 +105,6 @@ export default async function StaffUsersPage({ searchParams }: PageProps<"/acces
                     <th scope="col">Name</th>
                     <th scope="col">Status</th>
                     <th scope="col">Department</th>
-                    <th scope="col">MFA</th>
                     <th scope="col">Last sign-in</th>
                   </tr>
                 </thead>
@@ -121,7 +120,6 @@ export default async function StaffUsersPage({ searchParams }: PageProps<"/acces
                         <Badge tone={STATUS_TONE[staff.status]}>{staff.status.toLowerCase()}</Badge>
                       </td>
                       <td>{staff.department?.name ?? "—"}</td>
-                      <td>{staff.mfaEnabled ? "On" : "Off"}</td>
                       <td className={styles.muted}>{formatDateTime(staff.lastLoginAt)}</td>
                     </tr>
                   ))}

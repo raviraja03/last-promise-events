@@ -3,9 +3,6 @@ export { AuthGuard } from "./auth.guard.js";
 export { AuthModule } from "./auth.module.js";
 export {
   INVITATION_TTL_MS,
-  MAX_CHALLENGE_ATTEMPTS,
-  MFA_CHALLENGE_TTL_MS,
-  MFA_ENROLMENT_TTL_MS,
   PASSWORD_RESET_TTL_MS,
   passwordSchema,
 } from "./staff-auth.service.js";

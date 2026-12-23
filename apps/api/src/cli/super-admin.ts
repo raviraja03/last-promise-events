@@ -14,8 +14,8 @@ export class BootstrapRefused extends Error {}
 
 /**
  * ADR-006 §8: creates the first Super Admin. Refused when an active account already holds Super Admin,
- * so it cannot be used to add a second one (that is done in admin-web, audited). The account must enrol
- * MFA at its first sign-in (Super Admin always requires it). Serialised by an advisory lock.
+ * so it cannot be used to add a second one (that is done in admin-web, audited). Serialised by an
+ * advisory lock.
  */
 export async function createFirstSuperAdmin(prisma: PrismaClient, input: FirstSuperAdminInput) {
   const email = normaliseEmail(input.email);

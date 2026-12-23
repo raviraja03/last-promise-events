@@ -19,7 +19,6 @@ export function publicStaff(account: {
   fullName: string;
   status: string;
   departmentId: string | null;
-  mfaEnabledAt: Date | null;
   lastLoginAt: Date | null;
   createdAt: Date;
   department?: { id: string; key: string; name: string } | null;
@@ -32,7 +31,6 @@ export function publicStaff(account: {
     department: account.department
       ? { id: account.department.id, key: account.department.key, name: account.department.name }
       : null,
-    mfaEnabled: account.mfaEnabledAt !== null,
     lastLoginAt: account.lastLoginAt,
     createdAt: account.createdAt,
   };
@@ -136,10 +134,6 @@ export class StaffAccountsService {
       where: { id },
       data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() },
     });
-  }
-
-  async setMfaEnabled(tx: PrismaTx, id: string, enabled: boolean) {
-    await tx.staffAccount.update({ where: { id }, data: { mfaEnabledAt: enabled ? new Date() : null } });
   }
 
   async setStatus(tx: PrismaTx, id: string, status: StaffStatus, reason: string) {

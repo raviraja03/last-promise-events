@@ -10,7 +10,6 @@ export type StaffSummary = {
   fullName: string;
   status: StaffStatus;
   department: Department | null;
-  mfaEnabled: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   isSuperAdmin?: boolean;
@@ -18,7 +17,6 @@ export type StaffSummary = {
 
 export type StaffDetail = StaffSummary & {
   isSuperAdmin: boolean;
-  mfaRequired: boolean;
   roles: {
     assignmentId: string;
     role: { id: string; key: string; name: string; isSuperAdmin: boolean };

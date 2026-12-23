@@ -139,7 +139,6 @@ describe("enquiries, CRM and event operations (Phase 6)", () => {
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",
-        STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 6).toString("base64"),
         MEDIA_LOCAL_DIR: storageDir,
         MEDIA_MAX_BYTES: String(64 * 1024),
       },

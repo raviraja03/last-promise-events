@@ -556,7 +556,6 @@ describe("reports, dashboard and exports (Phase 10)", () => {
         TRUST_PROXY: "loopback",
         RATE_LIMIT_MAX: "10000",
         STAFF_AUTH_SECRET: "test-only-staff-auth-secret-0123456789abcdef",
-        STAFF_MFA_ENCRYPTION_KEY: Buffer.alloc(32, 5).toString("base64"),
         BOOKING_SWEEP_INTERVAL_SECONDS: "0",
       },
     });

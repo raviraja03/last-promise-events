@@ -72,7 +72,7 @@ describe("authentication and permission guards", () => {
       "reports.export",
       "bookings.support",
       "tickets.check_in",
-      "rbac.users.mfa_reset",
+      "rbac.sessions.revoke",
     ])
       assert.ok(isPermissionKey(key), key);
     for (const key of [

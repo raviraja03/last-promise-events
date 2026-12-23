@@ -4,7 +4,7 @@ The independent admin application (ADR-002). It runs on its own origin (`admin.l
 
 **Status: staff authentication and access management (Release 1, founder Phase 4, D22).**
 
-- **Built:** real staff sign-in through `apps/api` (password, TOTP MFA, recovery codes, refresh rotation), password reset, invitation acceptance, and the Staff and Access screens (users, roles and grants, overrides, scopes, sessions, audit log, own account security).
+- **Built:** real staff sign-in through `apps/api` (password only since D31, refresh rotation), password reset, invitation acceptance, and the Staff and Access screens (users, roles and grants, overrides, scopes, sessions, audit log, own account security).
 - **Not built:** every other section still shows a truthful "not available yet" state. No data is simulated.
 
 ## Commands
@@ -34,8 +34,8 @@ Copy `.env.example` to `apps/admin-web/.env.local` (never committed). `src/lib/e
 
 |             | `api` (default; the only mode a deployment can use)                                                                                                                                                                 | `development-placeholder` (local only)                                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| What it is  | Real staff authentication delegated to `apps/api` (ADR-006): credentials (+ TOTP), opaque API session token in a `__Host-` cookie (HttpOnly, Secure, SameSite=Strict), session verified by the API on every request | **Not authentication.** A button signs in a fixed "Development User" so screens can be built before the API exists                                                 |
-| Today       | Sign-in → MFA verification or mandatory enrolment → session. A revoked, expired or unknown token is "no session". **It fails closed.**                                                                              | Signed (HMAC-SHA256), expiring, HttpOnly cookie, so it cannot be forged by editing the cookie. All navigation is visible.                                          |
+| What it is  | Real staff authentication delegated to `apps/api` (ADR-006): credentials (password only, D31), opaque API session token in a `__Host-` cookie (HttpOnly, Secure, SameSite=Strict), session verified by the API on every request | **Not authentication.** A button signs in a fixed "Development User" so screens can be built before the API exists                                                 |
+| Today       | Sign-in (e-mail and password) → session. A revoked, expired or unknown token is "no session". **It fails closed.**                                                                              | Signed (HMAC-SHA256), expiring, HttpOnly cookie, so it cannot be forged by editing the cookie. All navigation is visible.                                          |
 | Guard rails | —                                                                                                                                                                                                                   | **Refused when `NODE_ENV=production`.** `next start` refuses to serve, every route answers 500 (verified). Red banner on every screen. No password field is shown. |
 
 **Protected-route architecture** (Next.js authentication guide):
@@ -48,14 +48,13 @@ Copy `.env.example` to `apps/admin-web/.env.local` (never committed). `src/lib/e
 
 - `__Host-lp_admin_session` holds the access token. It expires 30 s before the token does.
 - `__Host-lp_admin_refresh` holds the refresh token, until the 12 h absolute expiry.
-- `__Host-lp_admin_mfa` holds the MFA challenge, for 5 or 15 min.
-- All three are HttpOnly, Secure and SameSite=Strict. Tokens never reach browser JavaScript, and the browser never calls the API.
+- Both are HttpOnly, Secure and SameSite=Strict. Tokens never reach browser JavaScript, and the browser never calls the API.
 
 **Client IP:** admin-web forwards `X-Real-IP` (or the last `X-Forwarded-For` hop) to the API for throttling and audit. nginx must set `X-Real-IP $remote_addr`.
 
 **Access screens:**
 
-- `/access/users` and `/access/users/[id]`: list, invite, profile, status, roles, overrides, scopes, sessions, MFA reset and the permission preview.
+- `/access/users` and `/access/users/[id]`: list, invite, profile, status, roles, overrides, scopes, sessions and the permission preview.
 - `/access/roles` and `/access/roles/[id]`: roles and the grant editor.
 - `/access/audit`: the audit log.
 - `/account/security`: your own sessions and password.
@@ -161,9 +160,9 @@ src/
     (admin)/loading.tsx, error.tsx   loading skeleton; error boundary that keeps the shell
     not-found.tsx, global-error.tsx  404 page; last-resort boundary (root)
     api/health/             liveness: {"status":"ok"}
-    (auth)/login/mfa[/setup]/, forgot-password/, reset-password/, invite/accept/   sign-in steps
+    (auth)/login/, forgot-password/, reset-password/, invite/accept/   sign-in steps
     (admin)/access/…, (admin)/account/security/   staff and access management, own account
-    actions/auth.ts         Server Actions: sign in, MFA, password, invitation, development session, sign out
+    actions/auth.ts         Server Actions: sign in, password, invitation, development session, sign out
     actions/access.ts       Server Actions: staff, role, override, scope, session and department changes
     (admin)/events/[id]/    event list and editor: details, SEO, cover, tags, tickets, schedule, gallery, workflow, history
     (admin)/catalogue/…     cities and venues; categories and tags

@@ -34,7 +34,7 @@ export class SecurityService implements OnModuleInit {
   onModuleInit(): void {
     if (this.config.staffAuth.ephemeralSecrets.length > 0) {
       this.logger.warn(
-        `Generated per-process secrets for ${this.config.staffAuth.ephemeralSecrets.join(", ")}: staff sessions and MFA enrolments will not survive a restart. Set them in .env (see .env.example).`,
+        `Generated per-process secrets for ${this.config.staffAuth.ephemeralSecrets.join(", ")}: staff sessions will not survive a restart. Set them in .env (see .env.example).`,
       );
     }
   }
@@ -77,14 +77,6 @@ export class SecurityService implements OnModuleInit {
 
   openNotificationSecrets(messageId: string, payload: string): string {
     return decrypt(this.notificationKey, payload, `notification:${messageId}`);
-  }
-
-  encryptMfaSecret(staffId: string, secret: string): string {
-    return encrypt(this.config.staffAuth.mfaEncryptionKey, secret, `mfa:${staffId}`);
-  }
-
-  decryptMfaSecret(staffId: string, payload: string): string {
-    return decrypt(this.config.staffAuth.mfaEncryptionKey, payload, `mfa:${staffId}`);
   }
 
   encryptReplay(sessionId: string, value: string): string {

@@ -16,8 +16,6 @@ export const SESSION_COOKIE: Record<AuthMode, string> = {
 
 /** The rotating refresh token (`api` mode). Lives until the session's absolute expiry (12 h). */
 export const REFRESH_COOKIE = "__Host-lp_admin_refresh";
-/** The short-lived MFA challenge between the password step and the code step (`api` mode). */
-export const MFA_CHALLENGE_COOKIE = "__Host-lp_admin_mfa";
 
 /** The access cookie expires this long before the token, so the proxy refreshes before the API refuses it. */
 export const ACCESS_COOKIE_SKEW_SECONDS = 30;
@@ -71,7 +69,7 @@ export function sessionCookieWrites(tokens: SessionTokens, nowMs = Date.now()): 
 }
 
 /** Every cookie a sign-out or failed refresh must clear. */
-export const ALL_SESSION_COOKIES = [...Object.values(SESSION_COOKIE), REFRESH_COOKIE, MFA_CHALLENGE_COOKIE];
+export const ALL_SESSION_COOKIES = [...Object.values(SESSION_COOKIE), REFRESH_COOKIE];
 
 export type ClearedCookieWrite = {
   name: string;
@@ -90,17 +88,4 @@ export function clearedCookieWrites(names: readonly string[] = ALL_SESSION_COOKI
     value: "",
     options: { httpOnly: true, secure: name.startsWith("__Host-"), sameSite: "strict", path: "/", maxAge: 0 },
   }));
-}
-
-/** The MFA challenge cookie value: which step it is for, and the challenge token. */
-export type MfaChallenge = { step: "verify" | "enrol"; token: string };
-
-export function encodeMfaChallenge(challenge: MfaChallenge): string {
-  return `${challenge.step}.${challenge.token}`;
-}
-
-export function decodeMfaChallenge(value: string | undefined): MfaChallenge | null {
-  if (!value) return null;
-  const match = /^(verify|enrol)\.(lpsc_[A-Za-z0-9_-]{43})$/.exec(value);
-  return match ? { step: match[1] as MfaChallenge["step"], token: match[2]! } : null;
 }

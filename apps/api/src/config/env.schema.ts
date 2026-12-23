@@ -49,15 +49,6 @@ const originList = z
     return origins;
   });
 
-/** Base64 that decodes to exactly 32 bytes (an AES-256 key). */
-const aes256Key = z
-  .string()
-  .trim()
-  .refine(
-    (value) => Buffer.from(value, "base64").length === 32,
-    "must be base64 for exactly 32 random bytes",
-  );
-
 const webOrigin = z
   .string()
   .trim()
@@ -105,10 +96,8 @@ export const envSchema = z
      */
     DATABASE_POOL_TIMEOUT_MS: positiveInt(500, 60_000).default(10_000),
 
-    /** Keys token hashing (access, refresh, reset, invitation, MFA challenge) and IP hashing. */
+    /** Keys token hashing (access, refresh, reset, invitation) and IP hashing. */
     STAFF_AUTH_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
-    /** AES-256-GCM key for TOTP secrets. Separate from STAFF_AUTH_SECRET so either can rotate alone. */
-    STAFF_MFA_ENCRYPTION_KEY: aes256Key.optional(),
     /** Where staff are sent by invitation and password-reset emails. */
     ADMIN_WEB_BASE_URL: webOrigin.default("http://localhost:3001"),
     /**
@@ -242,7 +231,7 @@ export const envSchema = z
         message: 'is required in production and staging (e.g. "production" or "staging")',
       });
     }
-    for (const key of ["STAFF_AUTH_SECRET", "STAFF_MFA_ENCRYPTION_KEY", "TICKET_QR_SECRET"] as const) {
+    for (const key of ["STAFF_AUTH_SECRET", "TICKET_QR_SECRET"] as const) {
       if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "is required in production" });
     }
     if (env.EMAIL_TRANSPORT === "smtp" && env.SMTP_PASSWORD && !env.SMTP_USER) {
@@ -319,7 +308,6 @@ export interface AppConfig {
   };
   readonly staffAuth: {
     readonly secret: string;
-    readonly mfaEncryptionKey: Buffer;
     /** Names of secrets generated for this process only (development/test without configuration). */
     readonly ephemeralSecrets: readonly string[];
   };
@@ -424,16 +412,12 @@ export function loadConfig(source: Record<string, string | undefined>): AppConfi
       poolMax: env.DATABASE_POOL_MAX,
       poolTimeoutMs: env.DATABASE_POOL_TIMEOUT_MS,
     },
-    // Outside production, missing secrets are generated per process: sessions and MFA enrolments then do
-    // not survive a restart, and startup logs a warning naming them (never their values).
+    // Outside production, missing secrets are generated per process: sessions then do not survive a
+    // restart, and startup logs a warning naming them (never their values).
     staffAuth: {
       secret: env.STAFF_AUTH_SECRET ?? randomBytes(32).toString("base64url"),
-      mfaEncryptionKey: env.STAFF_MFA_ENCRYPTION_KEY
-        ? Buffer.from(env.STAFF_MFA_ENCRYPTION_KEY, "base64")
-        : randomBytes(32),
       ephemeralSecrets: [
         ...(env.STAFF_AUTH_SECRET ? [] : ["STAFF_AUTH_SECRET"]),
-        ...(env.STAFF_MFA_ENCRYPTION_KEY ? [] : ["STAFF_MFA_ENCRYPTION_KEY"]),
       ],
     },
     adminWebBaseUrl: env.ADMIN_WEB_BASE_URL,

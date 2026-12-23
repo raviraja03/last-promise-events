@@ -66,11 +66,6 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
     "Edit staff profiles and departments; suspend, reactivate and deactivate staff.",
     ["GLOBAL", "DEPARTMENT"],
   ),
-  define(
-    "rbac.users.mfa_reset",
-    "critical",
-    "Reset another staff member's MFA. Super Admin only (ADR-006 §5).",
-  ),
   define("rbac.sessions.revoke", "high", "Force another staff member to sign out (revoke their sessions)."),
   define("rbac.roles.read", "normal", "View roles, their grants and the permission registry."),
   define(

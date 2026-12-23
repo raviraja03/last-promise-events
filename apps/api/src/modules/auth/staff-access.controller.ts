@@ -23,7 +23,7 @@ const inviteSchema = z.object({
 const reasonBody = z.object({ reason: reasonSchema });
 const revokeSchema = z.object({ sessionId: z.uuid().optional(), reason: reasonSchema });
 
-/** Admin actions on staff identity: invitations, sessions and MFA (ADM-03, ADM-11). */
+/** Admin actions on staff identity: invitations and sessions (ADM-03, ADM-11). */
 @ApiTags("staff")
 @ApiBearerAuth("session")
 @Controller({ path: "admin/staff", version: "1" })
@@ -81,18 +81,5 @@ export class StaffAccessController {
     @Body({ schema: revokeSchema }) body: z.output<typeof revokeSchema>,
   ) {
     return this.auth.revokeStaffSessions(principal, context, params.id, body);
-  }
-
-  @Post(":id/mfa/reset")
-  @HttpCode(200)
-  @RequirePermission("rbac.users.mfa_reset")
-  @ApiOperation({ summary: "Reset MFA (Super Admin only, never your own); revokes sessions" })
-  resetMfa(
-    @CurrentPrincipal() principal: Principal,
-    @Ctx() context: RequestContext,
-    @Param({ schema: idParam }) params: z.output<typeof idParam>,
-    @Body({ schema: reasonBody }) body: z.output<typeof reasonBody>,
-  ) {
-    return this.auth.resetMfa(principal, context, params.id, body.reason);
   }
 }

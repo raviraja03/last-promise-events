@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import standalone from "../standalone.module.css";
 import styles from "./login/login.module.css";
 
-/** The frame shared by the sign-in, MFA, password and invitation pages (outside the admin shell). */
+/** The frame shared by the sign-in, password and invitation pages (outside the admin shell). */
 export function AuthPanel({
   title,
   lead,

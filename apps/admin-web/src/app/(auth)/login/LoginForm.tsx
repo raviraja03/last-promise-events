@@ -8,7 +8,7 @@ import { Alert, Button } from "@/components/ui";
 import styles from "./login.module.css";
 
 /**
- * Staff credential form (`api` mode). MFA (TOTP) follows as a second step on /login/mfa or /login/mfa/setup.
+ * Staff credential form (`api` mode): e-mail and password, no second factor (D31).
  * React resets the form after each attempt; the action echoes the email, which becomes the field default, so
  * a refused attempt keeps it (this also holds for input typed before hydration). The password is cleared.
  */

@@ -2,6 +2,8 @@
 
 **Status:** Proposed · **Date:** 2026-12-18 · **Decisions needed:** D8, D9
 
+> **Amended by D31 (2026-12-23):** staff MFA (§5, and the MFA parts of §6 and §8) was removed by founder decision. Staff sign in with a password only. See `DECISION_LOG.md` D31 and RISK-S22.
+
 ## Context
 
 **Existing customer identity** (`launching-soon`, `/api/v1/auth/*`, `src/server/auth/*`):

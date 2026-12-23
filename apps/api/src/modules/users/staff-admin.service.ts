@@ -117,12 +117,10 @@ export class StaffAdminService implements OnModuleInit {
     const access = await this.access.listAccess(staffId);
     const grantSet = await this.authz.loadGrantSet(staffId, {
       active: staff.status === "ACTIVE",
-      mfaSatisfied: true,
     });
     return {
       ...publicStaff(staff),
       isSuperAdmin: grantSet.isSuperAdmin,
-      mfaRequired: await this.authz.mfaRequired(staffId),
       roles: access.assignments.map((assignment) => ({
         assignmentId: assignment.id,
         role: assignment.role,
@@ -153,7 +151,6 @@ export class StaffAdminService implements OnModuleInit {
     const staff = await this.loadVisible(principal, staffId, "rbac.users.read");
     const set = await this.authz.loadGrantSet(staffId, {
       active: staff.status === "ACTIVE",
-      mfaSatisfied: true,
     });
     return {
       staffId,
@@ -189,7 +186,6 @@ export class StaffAdminService implements OnModuleInit {
       throw new ApiException(ErrorCode.NOT_FOUND, { message: "Unknown permission." });
     const set = await this.authz.loadGrantSet(input.staffId, {
       active: staff.status === "ACTIVE",
-      mfaSatisfied: true,
     });
     const decision = evaluate(set, input.permissionKey, input.resource);
     return {

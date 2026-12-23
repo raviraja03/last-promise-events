@@ -3,21 +3,20 @@
 //   E2E_API_URL=https://staging-api.lastpromiseevents.com \
 //   E2E_ADMIN_URL=https://staging-admin.lastpromiseevents.com \
 //   E2E_MAIL_URL=http://127.0.0.1:2580 \
-//   E2E_SA_EMAIL=... E2E_SA_PASSWORD=... E2E_STATE=/secure/path/e2e-state.json \
+//   E2E_SA_EMAIL=... E2E_SA_PASSWORD=... \
 //   node scripts/staging/e2e.mjs --out e2e-report
 //
 // Runs every approved Release 1 workflow through the public HTTP surface, success and failure paths:
-// platform health, staff sign-in, MFA, RBAC, events and publishing, enquiries, CRM, bookings, payments
+// platform health, staff sign-in, RBAC, events and publishing, enquiries, CRM, bookings, payments
 // (the fake gateway's test mode), refunds (refused until D11), tickets and QR codes, check-in,
 // notifications, support, reports and the admin website. Writes <out>.md and <out>.json.
 //
 // Safety: refuses to run against production (APP_ENV must report staging or development, and the API
 // host must not be api.lastpromiseevents.com). Every record it creates is tagged with the run ID.
 // E2E_MAIL_URL must be the capture mailbox the API's SMTP points at (scripts/staging/mail-sink.mjs):
-// the run reads invitation links and checks customer e-mails there. Secrets are never printed; the
-// Super Admin's authenticator secret and recovery codes are kept in E2E_STATE (mode 0600).
-import { createHmac, randomUUID } from "node:crypto";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+// the run reads invitation links and checks customer e-mails there. Secrets are never printed.
+import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
 
 const env = (name, fallback) => {
   const value = process.env[name] ?? fallback;
@@ -32,7 +31,6 @@ const ADMIN = env("E2E_ADMIN_URL", "").replace(/\/$/, "");
 const MAIL = env("E2E_MAIL_URL").replace(/\/$/, "");
 const SA_EMAIL = env("E2E_SA_EMAIL");
 const SA_PASSWORD = env("E2E_SA_PASSWORD");
-const STATE_FILE = env("E2E_STATE");
 const MAIL_DOMAIN = env("E2E_MAIL_DOMAIN", "e2e.lastpromiseevents.test");
 const OUT = process.argv.includes("--out") ? process.argv[process.argv.indexOf("--out") + 1] : "e2e-report";
 const RUN = new Date().toISOString().replace(/[-:T]/g, "").slice(2, 12) + randomUUID().slice(0, 4);
@@ -131,83 +129,26 @@ function fails(reply, status, code) {
   return reply.json.error;
 }
 
-// ─── TOTP (RFC 6238, SHA-1, 6 digits, 30 s) ─────────────────────────────────────────────────────────
-function base32Decode(text) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = 0;
-  let value = 0;
-  const out = [];
-  for (const char of text.replace(/=+$/, "").toUpperCase()) {
-    value = (value << 5) | alphabet.indexOf(char);
-    bits += 5;
-    if (bits >= 8) {
-      out.push((value >>> (bits - 8)) & 255);
-      bits -= 8;
-    }
-  }
-  return Buffer.from(out);
-}
-function totp(secret, step) {
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(step));
-  const mac = createHmac("sha1", base32Decode(secret)).update(counter).digest();
-  const offset = mac[mac.length - 1] & 15;
-  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
-}
-
 class Staff {
   constructor(label, email, password) {
     this.label = label;
     this.email = email;
     this.password = password;
-    this.secret = null;
-    this.lastStep = 0;
-    this.recoveryCodes = [];
     this.token = "";
     this.refresh = "";
     this.id = "";
   }
-  async nextCode() {
-    let step = Math.max(Math.floor(Date.now() / 30_000), this.lastStep + 1);
-    // Codes are single use: wait for the next window rather than replaying one.
-    while (step > Math.floor(Date.now() / 30_000) + 1) await sleep(2_000);
-    this.lastStep = step;
-    return totp(this.secret, step);
-  }
 }
 
-async function signIn(user, { saveState } = {}) {
+async function signIn(user) {
   const login = ok(
     await api("POST", "/admin/auth/login", { body: { email: user.email, password: user.password } }),
   );
-  let session;
-  if (login.status === "MFA_ENROLMENT_REQUIRED") {
-    const start = ok(
-      await api("POST", "/admin/auth/mfa/enrol/start", { body: { challengeToken: login.challengeToken } }),
-    );
-    user.secret = start.secret;
-    user.lastStep = 0;
-    const confirm = ok(
-      await api("POST", "/admin/auth/mfa/enrol/confirm", {
-        body: { challengeToken: login.challengeToken, code: await user.nextCode() },
-      }),
-    );
-    user.recoveryCodes = confirm.recoveryCodes ?? [];
-    session = confirm;
-  } else if (login.status === "MFA_REQUIRED") {
-    expect(user.secret, `${user.label} needs MFA but no authenticator secret is stored`);
-    session = ok(
-      await api("POST", "/admin/auth/mfa/verify", {
-        body: { challengeToken: login.challengeToken, code: await user.nextCode() },
-      }),
-    );
-  } else {
-    session = login;
-  }
+  // Password only since D31: a correct password returns the session directly.
+  const session = login;
   expect(session.status === "AUTHENTICATED", `sign-in ended in ${session.status}`);
   user.token = session.accessToken;
   user.refresh = session.refreshToken;
-  if (saveState) saveState();
   const me = ok(await api("GET", "/admin/auth/session", { token: user.token }));
   user.id = me.staff.id;
   return me;
@@ -233,31 +174,7 @@ const tokenIn = (text) => {
   return decodeURIComponent(match[1]);
 };
 
-// ─── State (the Super Admin's authenticator) ────────────────────────────────────────────────────────
 const sa = new Staff("Super Admin", SA_EMAIL, SA_PASSWORD);
-if (existsSync(STATE_FILE)) {
-  const saved = JSON.parse(readFileSync(STATE_FILE, "utf8"));
-  if (saved.email === SA_EMAIL)
-    Object.assign(sa, {
-      secret: saved.secret,
-      lastStep: saved.lastStep ?? 0,
-      recoveryCodes: saved.recoveryCodes ?? [],
-    });
-}
-const saveState = () => {
-  writeFileSync(
-    STATE_FILE,
-    JSON.stringify({
-      email: sa.email,
-      secret: sa.secret,
-      lastStep: sa.lastStep,
-      recoveryCodes: sa.recoveryCodes,
-    }),
-  );
-  try {
-    chmodSync(STATE_FILE, 0o600);
-  } catch {}
-};
 
 // A tiny valid PNG header (1600 x 900): the media module verifies type and size from the bytes.
 function png(width, height) {
@@ -381,8 +298,8 @@ await area("Staff login", async () => {
     const reply = await api("GET", "/admin/auth/session");
     expect(reply.status === 401, `got ${reply.status}`);
   });
-  await check("Super Admin signs in (password, then MFA)", async () => {
-    const me = await signIn(sa, { saveState });
+  await check("Super Admin signs in with the password (no second factor, D31)", async () => {
+    const me = await signIn(sa);
     expect(me.staff.email.toLowerCase() === SA_EMAIL.toLowerCase(), "session is the Super Admin");
   });
 });
@@ -414,7 +331,7 @@ await area("RBAC", async () => {
       s.roles[key] = role.id;
     }
   });
-  await check("invites five staff; each accepts by e-mail link, sets a password and enrols MFA", async () => {
+  await check("invites five staff; each accepts by e-mail link and sets a password", async () => {
     for (const [key, user] of Object.entries(staff)) {
       const since = (await (await fetch(`${MAIL}/messages`)).json()).at(-1)?.id ?? 0;
       ok(
@@ -473,48 +390,25 @@ await area("RBAC", async () => {
   });
 });
 
-await area("MFA", async () => {
-  await check("a wrong TOTP code is refused (401) and the right one is accepted", async () => {
-    const login = ok(
-      await api("POST", "/admin/auth/login", { body: { email: staff.support.email, password: PASSWORD } }),
-    );
-    expect(login.status === "MFA_REQUIRED", `status ${login.status}`);
+await area("Sign-in", async () => {
+  await check("a wrong password is refused (401) and the right one signs in", async () => {
     fails(
-      await api("POST", "/admin/auth/mfa/verify", {
-        body: { challengeToken: login.challengeToken, code: "000000" },
-      }),
+      await api("POST", "/admin/auth/login", { body: { email: staff.support.email, password: `${PASSWORD}x` } }),
       401,
       "INVALID_CREDENTIALS",
     );
     const good = ok(
-      await api("POST", "/admin/auth/mfa/verify", {
-        body: { challengeToken: login.challengeToken, code: await staff.support.nextCode() },
-      }),
+      await api("POST", "/admin/auth/login", { body: { email: staff.support.email, password: PASSWORD } }),
     );
     expect(good.status === "AUTHENTICATED", "authenticated");
+    expect(good.challengeToken === undefined, "no MFA challenge");
     s.supportSecondSession = good;
   });
-  await check("a recovery code signs in once and cannot be reused", async () => {
-    const code = staff.support.recoveryCodes.shift();
-    expect(code, "recovery codes were issued at enrolment");
-    const first = ok(
-      await api("POST", "/admin/auth/login", { body: { email: staff.support.email, password: PASSWORD } }),
-    );
-    ok(
-      await api("POST", "/admin/auth/mfa/verify", {
-        body: { challengeToken: first.challengeToken, recoveryCode: code },
-      }),
-    );
-    const again = ok(
-      await api("POST", "/admin/auth/login", { body: { email: staff.support.email, password: PASSWORD } }),
-    );
-    fails(
-      await api("POST", "/admin/auth/mfa/verify", {
-        body: { challengeToken: again.challengeToken, recoveryCode: code },
-      }),
-      401,
-      "INVALID_CREDENTIALS",
-    );
+  await check("the removed MFA endpoints answer 404 (D31)", async () => {
+    for (const path of ["/admin/auth/mfa/verify", "/admin/auth/mfa/enrol/start", "/admin/auth/mfa/enrol/confirm"]) {
+      const reply = await api("POST", path, { body: { challengeToken: "x", code: "000000" } });
+      expect(reply.status === 404, `${path} answered ${reply.status}`);
+    }
   });
   await check(
     "refresh rotates the tokens; replaying an old refresh token after the 10 s grace revokes the session",

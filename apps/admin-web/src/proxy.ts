@@ -22,8 +22,6 @@ import { callStaffApi, clientIpFrom } from "./lib/auth/staff-api";
 
 const PUBLIC_PATHS = new Set([
   "/login",
-  "/login/mfa",
-  "/login/mfa/setup",
   "/forgot-password",
   "/reset-password",
   "/invite/accept",

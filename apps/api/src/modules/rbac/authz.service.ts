@@ -18,11 +18,9 @@ import {
   withinCeiling,
 } from "./evaluator.js";
 import { PERMISSION_KEYS } from "./permission-registry.js";
-import { MFA_EXEMPT_ROLE_KEYS } from "./role-templates.js";
 
 export interface AccountState {
   readonly active: boolean;
-  readonly mfaSatisfied: boolean;
 }
 
 function constraintIds(value: unknown): string[] | undefined {
@@ -30,13 +28,6 @@ function constraintIds(value: unknown): string[] | undefined {
     return (value as { ids: unknown[] }).ids.filter((id): id is string => typeof id === "string");
   }
   return undefined;
-}
-
-/** ADR-006 §5: MFA is required unless every active role is MFA-exempt (Viewer) and no ALLOW override exists. */
-export function requiresMfa(set: GrantSet): boolean {
-  if (set.isSuperAdmin) return true;
-  if (set.allows.some((grant) => grant.source.kind === "override")) return true;
-  return set.roleKeys.some((key) => !MFA_EXEMPT_ROLE_KEYS.has(key));
 }
 
 /**
@@ -110,18 +101,12 @@ export class AuthzService {
     return {
       staffId,
       active: state.active,
-      mfaSatisfied: state.mfaSatisfied,
       isSuperAdmin: assignments.some((assignment) => assignment.role.isSuperAdmin),
       roleKeys: [...new Set(assignments.map((assignment) => assignment.role.key))],
       allows,
       denies,
       scopes: byType,
     };
-  }
-
-  /** ADR-006 §5: required unless every active role is MFA-exempt (Viewer) and there are no ALLOW overrides. */
-  async mfaRequired(staffId: string, tx?: PrismaTx): Promise<boolean> {
-    return requiresMfa(await this.loadGrantSet(staffId, { active: true, mfaSatisfied: true }, tx));
   }
 
   effectivePermissions(set: GrantSet): string[] {

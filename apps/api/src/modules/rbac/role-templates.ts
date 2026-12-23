@@ -17,7 +17,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   {
     key: "super_admin",
     name: "Super Admin",
-    description: "Full access through the Super Admin flag (not a wildcard grant). MFA always required.",
+    description: "Full access through the Super Admin flag (not a wildcard grant).",
     isSuperAdmin: true,
   },
   { key: "admin", name: "Admin", description: pending, isSuperAdmin: false },
@@ -30,6 +30,3 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "check_in_staff", name: "Check-in Staff", description: pending, isSuperAdmin: false },
   { key: "viewer", name: "Viewer", description: pending, isSuperAdmin: false },
 ];
-
-/** ADR-006 §5: MFA is mandatory for every account holding anything beyond the read-only Viewer role. */
-export const MFA_EXEMPT_ROLE_KEYS: ReadonlySet<string> = new Set(["viewer"]);

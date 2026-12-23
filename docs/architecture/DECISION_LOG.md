@@ -393,3 +393,12 @@ Source: the founder's instruction "Phase 1 — Repository cleanup and architectu
 - `apps/api/package.json` gains one dependency and three scripts; `package-lock.json` gains the AWS SDK's entries only.
 - `deploy/` is a new top-level folder for this track's services; it configures nothing for the customer website.
 - Customer web and mobile are unchanged. No migration ran outside the disposable local database. Nothing was deployed.
+
+## 16. Staff MFA removed (founder, 2026-12-23)
+
+| ID | Decision | Applied in | Notes |
+|---|---|---|---|
+| **D31** | **Staff sign-in is password only, in every environment, production included.** The founder asked to "remove the authenticator app functionality" and, offered a local-only switch, chose removal everywhere (2026-12-23). This **reverses ADR-006 §5** (mandatory TOTP for any role beyond Viewer and for every Super Admin) and the Phase 4 instruction not to weaken authentication; it is the founder's decision to make. | `modules/auth/*`, `modules/rbac/*`, `config/env.schema.ts`, admin-web sign-in and staff pages | Risk recorded as **RISK-S22 (High)** and **RISK-R12-09**; condition **C10** in `SECURITY_SIGNOFF.md`. |
+| D31.1 | **Removed:** `POST /admin/auth/mfa/verify`, `mfa/enrol/start`, `mfa/enrol/confirm` and `POST /admin/staff/{id}/mfa/reset` (now 404); the `MFA_REQUIRED` / `MFA_ENROLMENT_REQUIRED` login answers (`login` always answers `AUTHENTICATED` with tokens); the RBAC "MFA satisfied" gate; the `rbac.users.mfa_reset` permission (the next `seed:rbac` marks it deprecated, never deleted); TOTP and recovery-code code; `STAFF_MFA_ENCRYPTION_KEY` (no longer read or required; an old value in an env file is ignored); admin-web `/login/mfa`, `/login/mfa/setup`, the MFA column and the "Reset two-step verification" card. | | OpenAPI: 224 → 220 paths. |
+| D31.2 | **Kept:** Argon2id passwords (12+ characters, not the e-mail), lockout after 5 failed sign-ins for 15 min, per-IP sign-in throttling, no account enumeration, invitation-only onboarding, rotating refresh tokens with reuse detection, session revocation, the audit log. | | These are now the only protection of a staff account. |
+| D31.3 | **The database is not changed.** `staff_mfa_factors`, `staff_recovery_codes` and `staff_accounts.mfa_enabled_at` stay (unused): dropping them would be a destructive migration (D18). Restoring MFA later can reuse them. | | No migration. |

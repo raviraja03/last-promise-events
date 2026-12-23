@@ -109,12 +109,9 @@ describe("OpenAPI contract (apps/api/openapi.json)", () => {
   it("documents authentication on every staff route and never publishes development routes", () => {
     const doc = JSON.parse(readFileSync(COMMITTED, "utf8")) as Doc;
     assert.ok("session" in doc.components.securitySchemes);
-    // Sign-in steps carry their own one-time token (challenge, refresh, reset or invitation) in the body.
+    // Sign-in steps carry their own one-time token (refresh, reset or invitation) in the body.
     const openStaffRoutes = new Set([
       "/api/v1/admin/auth/login",
-      "/api/v1/admin/auth/mfa/verify",
-      "/api/v1/admin/auth/mfa/enrol/start",
-      "/api/v1/admin/auth/mfa/enrol/confirm",
       "/api/v1/admin/auth/refresh",
       "/api/v1/admin/auth/password/forgot",
       "/api/v1/admin/auth/password/reset",

@@ -3,85 +3,28 @@ import { randomBytes } from "node:crypto";
 import { describe, it } from "node:test";
 
 import {
-  base32Decode,
-  base32Encode,
   decrypt,
   encrypt,
-  generateRecoveryCodes,
   generateToken,
   hashPassword,
-  hotp,
   looksLikeToken,
   needsRehash,
-  normaliseRecoveryCode,
-  totpAt,
   verifyPassword,
-  verifyTotp,
 } from "../src/infrastructure/security/index.js";
 import { evaluate, type Grant, type GrantSet, withinCeiling } from "../src/modules/rbac/index.js";
 
-const RFC_SECRET = Buffer.from("12345678901234567890");
-
 describe("security primitives", () => {
-  it("HOTP matches the RFC 4226 test vectors", () => {
-    const expected = [
-      "755224",
-      "287082",
-      "359152",
-      "969429",
-      "338314",
-      "254676",
-      "287922",
-      "162583",
-      "399871",
-      "520489",
-    ];
-    expected.forEach((code, counter) => assert.equal(hotp(RFC_SECRET, counter), code));
-  });
-
-  it("TOTP matches the RFC 6238 SHA-1 vectors (8 digits) and refuses replays", () => {
-    const vectors: [number, string][] = [
-      [59, "94287082"],
-      [1111111109, "07081804"],
-      [1111111111, "14050471"],
-      [1234567890, "89005924"],
-      [2000000000, "69279037"],
-    ];
-    for (const [seconds, code] of vectors) assert.equal(hotp(RFC_SECRET, Math.floor(seconds / 30), 8), code);
-
-    const secret = base32Encode(RFC_SECRET);
-    assert.deepEqual(base32Decode(secret), RFC_SECRET);
-    const now = 1_700_000_000_000;
-    const code = totpAt(secret, now);
-    const step = verifyTotp(secret, code, { atMs: now });
-    assert.equal(step, Math.floor(now / 30_000));
-    assert.equal(verifyTotp(secret, code, { atMs: now, lastUsedStep: step }), null, "same step twice");
-    assert.equal(
-      verifyTotp(secret, totpAt(secret, now - 90_000), { atMs: now }),
-      null,
-      "outside the ±1 window",
-    );
-    assert.equal(verifyTotp(secret, "12345", { atMs: now }), null);
-  });
-
-  it("recovery codes are unique and normalise for entry", () => {
-    const codes = generateRecoveryCodes();
-    assert.equal(new Set(codes).size, 10);
-    for (const code of codes) assert.match(code, /^[a-z2-9]{5}-[a-z2-9]{5}$/);
-    assert.equal(normaliseRecoveryCode(" ABCDE-fghjk "), normaliseRecoveryCode("abcdefghjk"));
-  });
-
   it("AES-256-GCM refuses tampering and the wrong associated data", () => {
     const key = randomBytes(32);
-    const payload = encrypt(key, "JBSWY3DPEHPK3PXP", "mfa:a");
-    assert.equal(decrypt(key, payload, "mfa:a"), "JBSWY3DPEHPK3PXP");
-    assert.throws(() => decrypt(key, payload, "mfa:b"));
-    assert.throws(() => decrypt(randomBytes(32), payload, "mfa:a"));
+    const payload = encrypt(key, "sealed-value", "replay:a");
+    assert.equal(decrypt(key, payload, "replay:a"), "sealed-value");
+    assert.throws(() => decrypt(key, payload, "replay:b"));
+    assert.throws(() => decrypt(randomBytes(32), payload, "replay:a"));
     const parts = payload.split(".");
     const flipped = Buffer.from(parts[3]!, "base64url");
     flipped[0] = flipped[0]! ^ 1;
     assert.throws(() =>
-      decrypt(key, [...parts.slice(0, 3), flipped.toString("base64url")].join("."), "mfa:a"),
+      decrypt(key, [...parts.slice(0, 3), flipped.toString("base64url")].join("."), "replay:a"),
     );
   });
 
@@ -117,7 +60,6 @@ function grantSet(overrides: Partial<GrantSet> = {}): GrantSet {
   return {
     staffId: "s1",
     active: true,
-    mfaSatisfied: true,
     isSuperAdmin: false,
     roleKeys: ["r"],
     allows: [],
@@ -128,12 +70,8 @@ function grantSet(overrides: Partial<GrantSet> = {}): GrantSet {
 }
 
 describe("RBAC evaluator precedence (ADR-007)", () => {
-  it("denies when inactive or MFA is unsatisfied, even for Super Admin", () => {
+  it("denies when inactive, even for Super Admin", () => {
     assert.equal(evaluate(grantSet({ active: false, isSuperAdmin: true }), "audit.read").reason, "INACTIVE");
-    assert.equal(
-      evaluate(grantSet({ mfaSatisfied: false, isSuperAdmin: true }), "audit.read").reason,
-      "MFA_REQUIRED",
-    );
   });
 
   it("Super Admin is allowed by its flag; no grant means deny", () => {
@@ -166,7 +104,7 @@ describe("RBAC evaluator precedence (ADR-007)", () => {
     assert.equal(withinCeiling(set, { permissionKey: "rbac.users.read", scopeType: "GLOBAL" }), false);
     assert.equal(withinCeiling(set, { permissionKey: "audit.read", scopeType: "GLOBAL" }), false);
     assert.equal(
-      withinCeiling(grantSet({ isSuperAdmin: true, mfaSatisfied: false }), {
+      withinCeiling(grantSet({ isSuperAdmin: true, active: false }), {
         permissionKey: "audit.read",
         scopeType: "GLOBAL",
       }),

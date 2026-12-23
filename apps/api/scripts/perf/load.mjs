@@ -5,11 +5,11 @@
 //
 //   PERF_STATE=<file> node scripts/perf/load.mjs [--levels 1,10,50] [--requests 40] [--only name,...]
 //
-// PERF_STATE is a JSON file { "baseUrl", "email", "password", "secret" } for a local Super Admin; the
-// authenticator secret is written there on first enrolment. Results print as a Markdown table and are
+// PERF_STATE is a JSON file { "baseUrl", "email", "password" } for a local Super Admin (password-only
+// sign-in since D31). Results print as a Markdown table and are
 // written next to PERF_STATE as perf-results.json.
 
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -52,61 +52,13 @@ async function call(method, path, { token, body, headers = {} } = {}) {
   return { status: response.status, ms, bytes: text.length, json: () => JSON.parse(text) };
 }
 
-// RFC 6238 TOTP (SHA-1, 6 digits, 30 s), as authenticator apps compute it.
-function base32(secret) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const char of secret.replace(/=+$/, "").toUpperCase())
-    bits += alphabet.indexOf(char).toString(2).padStart(5, "0");
-  const bytes = [];
-  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
-  return Buffer.from(bytes);
-}
-function totp(secret, step) {
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(step));
-  const hmac = createHmac("sha1", base32(secret)).update(counter).digest();
-  const offset = hmac[hmac.length - 1] & 15;
-  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
-}
-let lastStep = 0;
-async function freshCode() {
-  // Codes are single use per 30-second step: wait for an unused step rather than reuse one.
-  for (;;) {
-    const step = Math.floor(Date.now() / 30_000);
-    if (step > lastStep) {
-      lastStep = step;
-      return totp(state.secret, step);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-  }
-}
-
 async function signIn() {
   const login = await call("POST", "/admin/auth/login", {
     body: { email: state.email, password: state.password },
   });
   if (login.status !== 200) throw new Error(`sign-in failed: ${login.status}`);
   const data = login.json().data;
-  let session;
-  if (data.status === "MFA_ENROLMENT_REQUIRED") {
-    const start = await call("POST", "/admin/auth/mfa/enrol/start", {
-      body: { challengeToken: data.challengeToken },
-    });
-    state.secret = start.json().data.secret;
-    writeFileSync(statePath, JSON.stringify(state, null, 2));
-    const confirm = await call("POST", "/admin/auth/mfa/enrol/confirm", {
-      body: { challengeToken: data.challengeToken, code: await freshCode() },
-    });
-    session = confirm.json().data;
-  } else if (data.status === "MFA_REQUIRED") {
-    const verify = await call("POST", "/admin/auth/mfa/verify", {
-      body: { challengeToken: data.challengeToken, code: await freshCode() },
-    });
-    session = verify.json().data;
-  } else {
-    session = data;
-  }
+  const session = data;
   if (!session?.accessToken) throw new Error("sign-in did not return a session");
   return session;
 }

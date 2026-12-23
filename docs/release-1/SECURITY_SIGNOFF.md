@@ -9,13 +9,13 @@
 **Engineering sign-off: GRANTED WITH CONDITIONS.**
 
 - For **staging**: granted now.
-- For **production**: granted only once conditions C1–C9 (§4) are closed.
+- For **production**: granted only once conditions C1–C10 (§4) are closed.
 
 This is a self-review by the engineering track, not an independent assessment. **Independent review: not done.** No external penetration test has been run; recommended before a public launch with real payments (C9).
 
 | Role | Name | Decision | Date |
 |---|---|---|---|
-| Engineering (Admin/API track) | Eng lead | Granted with conditions C1–C9 | 2026-12-22 |
+| Engineering (Admin/API track) | Eng lead | Granted with conditions C1–C9 (C10 added 2026-12-23 for D31) | 2026-12-22 |
 | Founder | — | **Pending** | — |
 | Independent reviewer | — | Not engaged | — |
 
@@ -34,7 +34,7 @@ This is a self-review by the engineering track, not an independent assessment. *
 | Control | Status |
 |---|---|
 | Staff authentication: Argon2id, lockout, no account enumeration | In place, tested |
-| Mandatory TOTP MFA for any staff role with grants; single-use recovery codes | In place, tested |
+| Staff MFA | **Removed by founder decision (D31, 2026-12-23).** Password only: RISK-S22, condition C10 |
 | Opaque access tokens; rotating refresh tokens; reuse revokes the session | In place, tested |
 | RBAC: deny by default, scoped, enforced in the API | In place, tested |
 | Input validation on every body, query and parameter | In place, tested |
@@ -66,6 +66,7 @@ This is a self-review by the engineering track, not an independent assessment. *
 | C7 | An external uptime monitor and error alerting | Founder; Ops | RISK-T06 |
 | C8 | E-mail provider with SPF, DKIM and DMARC, so tickets and resets are not spoofable or lost | Founder | RISK-NS02 |
 | C9 | Recommended: an independent penetration test of the public API and admin site before public launch with real money | Founder | — |
+| C10 | Staff sign-in is password only (D31). Restore MFA, at least for Super Admin, or the founder accepts RISK-S22 in writing | Founder | RISK-S22, RISK-R12-09 |
 
 ## 5. Accepted residual risks (founder to confirm)
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import type { Me } from '@lp/contracts';
 
-import { useSessionStore } from '@/features/auth/state/useSessionStore';
+import { useSessionStore } from '@/shared/session/useSessionStore';
 import { api } from '@/shared/api/apiClient';
 
 export const meKey = ['me'] as const;

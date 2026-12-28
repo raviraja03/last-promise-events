@@ -14,7 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The Expo app has its own ESLint config and lint script.
     "apps/**",
-    // Shared packages are linted with the Expo rules (packages/eslint.config.mjs) via apps/mobile `npm run lint`.
+    // Shared packages are linted with the Expo rules (packages/eslint.config.mjs) via apps/consumer `npm run lint`.
     "packages/**",
   ]),
 ]);

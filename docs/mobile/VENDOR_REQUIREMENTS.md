@@ -1,7 +1,7 @@
 # Vendor App Requirements — "Last Promise Partner"
 
-**App:** `apps/partner` (new), bundle ID `com.lastpromise.partner` (to confirm, MB5).
-**Status:** Not started. Nothing listed here exists yet.
+**App:** `apps/partner`, bundle ID `com.lastpromise.partner` (to confirm, MB5).
+**Status:** App shell only (fonts, theme, providers, welcome screen). No other screen listed here exists yet.
 **Backend:** the same `/api/v1` and the same user accounts as the Consumer app.
 
 ## 1. Account model in the Partner app

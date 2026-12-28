@@ -10,7 +10,7 @@
    - No Supabase, no second API service, no direct database access from apps.
 2. **The website does not move.** The web app stays at the repository root with its current `package.json`, lockfile, build and deploy commands. Nothing in this plan changes how the website is built or deployed.
 3. **Two independently deployable apps.**
-   - `apps/mobile` is the Consumer app, "Last Promise".
+   - `apps/consumer` is the Consumer app, "Last Promise".
    - `apps/partner` is the Vendor app, "Last Promise Partner".
    - Each has its own bundle ID, EAS project, version and release cadence.
 4. **Share source, not runtime.** Shared code lives in `packages/*` as plain TypeScript source, compiled by whichever app imports it.
@@ -42,12 +42,12 @@ lastpromiseevents/                 # Git root — ALSO the web app (unchanged)
 │  ├─ ui-native/    @lp/ui-native    RN primitives: Screen, Button, TextField, Card, states, Logo
 │  └─ utils/        @lp/utils        money (paise), dates, phone normalisation, references
 ├─ apps/
-│  ├─ mobile/                      # Consumer app (existing; path kept to avoid churn)
-│  └─ partner/                     # NEW Vendor app
+│  ├─ consumer/                    # Consumer app
+│  └─ partner/                     # Vendor app (shell only so far)
 └─ docs/mobile/                    # this documentation set
 ```
 
-**Why the folder names stay put.** `apps/mobile` is not renamed to `apps/consumer`: the rename adds churn and gains nothing. Each app's display name and bundle ID carry the identity.
+**Folder names.** The Consumer app was renamed from `apps/mobile` to `apps/consumer`, so each folder says which app it holds. Dated audits and launch records still use the old name.
 
 ### 2.1 How packages are consumed: Option B (implemented in M1, 2026-12-16)
 
@@ -56,7 +56,7 @@ Use **source packages with path aliases**, with no npm workspaces.
 | Consumer | Mechanism |
 |---|---|
 | Web (root) | **Not wired yet.** The root `tsconfig.json` excludes `apps` and `packages`, and the root ESLint ignores both, so the website build is unaffected. In M2, add `"@lp/contracts"` and `"@lp/utils"` to the root `paths`; Turbopack resolves tsconfig paths, and `zod` resolves from the root `node_modules`. The web test runner (`node --experimental-strip-types`) does not read tsconfig paths, so server tests must import server modules, not `@lp/*` directly, or the runner needs a loader. |
-| Consumer app (`apps/mobile`) | See the details below. |
+| Consumer app (`apps/consumer`) | See the details below. |
 
 How the Consumer app resolves the packages:
 - **TypeScript.** `tsconfig.json` `paths` maps each `@lp/*` name to `../../packages/<name>/src/index.ts`, plus `@lp/brand/assets/*`. It also maps the peer libraries the packages import (`react`, `react/*`, `react-native`, `zod`, `zustand`, `@tanstack/react-query`, `expo-secure-store`, `react-native-safe-area-context`) to the **exact type entry files the app itself resolves**. Without this, TypeScript resolves those imports upward from `packages/` into the website's `node_modules`.
@@ -67,7 +67,7 @@ Verified on 2026-12-16:
 - The iOS and Android export bundles contain exactly one `react`, `react-native`, `zustand`, `@tanstack/query-core` and `react-native-safe-area-context`, and nothing from the website's `node_modules`.
 - `tsc --listFiles` loads nothing from outside the app except `packages/*/src`.
 
-The Partner app (M4) will copy the same three settings.
+The Partner app (`apps/partner`) uses the same three settings.
 
 Rules for packages:
 - **No dependencies of their own.** Third-party imports (zod, react, react-native, expo-secure-store, @tanstack/react-query, zustand) are *peer* dependencies, installed by each app at the same major version as the web app. For example, zod 4 must match in all three.
@@ -93,7 +93,7 @@ Revisit only when the web app is ready to move, which needs explicit approval.
 ```text
 apps/<app>/src/
   app/                 Expo Router routes only (thin; compose feature screens)
-  features/<feature>/  api/ (query + mutation hooks), screens/, components/, forms/ (RHF + zod), model/
+  features/<feature>/  api.ts (query + mutation hooks), screens/, components/
   shared/              app-specific glue (env, providers composition) — generic parts move to packages
 ```
 

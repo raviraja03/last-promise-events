@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { SessionResponse } from '@lp/contracts';
 
 import { meKey } from '@/features/auth/api/me';
-import { useSessionStore } from '@/features/auth/state/useSessionStore';
+import { useSessionStore } from '@/shared/session/useSessionStore';
 import { api } from '@/shared/api/apiClient';
 
 /** Sign in / sign out, keeping the query cache in step with the session. */

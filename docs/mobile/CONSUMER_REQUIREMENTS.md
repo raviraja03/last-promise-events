@@ -1,6 +1,6 @@
 # Consumer App Requirements — "Last Promise"
 
-**App:** `apps/mobile` (existing), bundle ID `com.lastpromise.app` (to confirm).
+**App:** `apps/consumer` (existing), bundle ID `com.lastpromise.app` (to confirm).
 **Status:** The shell exists. Only the **Welcome** screen is implemented; everything else listed here is to be built.
 **Backend:** `/api/v1` on the existing Next.js server. Endpoint names refer to API_CONTRACTS.md.
 

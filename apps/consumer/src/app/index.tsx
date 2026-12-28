@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 
-import { useSessionStore } from '@/features/auth/state/useSessionStore';
+import { useSessionStore } from '@/shared/session/useSessionStore';
 
 export default function IndexRoute() {
   const status = useSessionStore((state) => state.status);

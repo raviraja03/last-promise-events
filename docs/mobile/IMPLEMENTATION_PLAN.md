@@ -12,7 +12,7 @@
 | Milestone | Outcome | Needs approval / blockers | Size (estimate) |
 |---|---|---|---|
 | **M0** | Website production restored. Decisions taken (§2). | MB1, MB2, MB7 | Ops + 1 decision meeting |
-| **M1** ✅ | Shared packages (`@lp/brand`, `@lp/contracts`, `@lp/utils`, `@lp/api-client`, `@lp/mobile-core`, `@lp/ui-native`) wired into `apps/mobile` with no behaviour change. RHF, zod and resolvers added to the app. | ⚠ MB9: adding `packages/` and path aliases | 2 days |
+| **M1** ✅ | Shared packages (`@lp/brand`, `@lp/contracts`, `@lp/utils`, `@lp/api-client`, `@lp/mobile-core`, `@lp/ui-native`) wired into `apps/consumer` with no behaviour change. RHF, zod and resolvers added to the app. | ⚠ MB9: adding `packages/` and path aliases | 2 days |
 | **M2** | Identity backend: migration 1, the `/api/v1` HTTP layer (envelope, errors, rate limit, idempotency), auth and `me` endpoints, the email provider for verification and reset, and the T6 IP-header fix. | ⚠ Migration 1 (MB9); MB2 staging database; MB3 email | 4–5 days |
 | **M3** | Consumer auth live: login, register, verify, forgot and reset, profile, logout, delete account. Push token registration. | MB6 for push (the rest proceeds without it) | 3 days |
 | **M4** | `apps/partner` scaffolded on the same SDK pins and packages: auth screens, business switcher, guards. | ⚠ Create the app; MB5 bundle ID | 2 days |
@@ -83,7 +83,7 @@ mkdir -p packages/brand/src packages/contracts/src packages/utils/src \
          packages/api-client/src packages/mobile-core/src packages/ui-native/src
 
 # Consumer app: add the form/validation stack (zod pinned to the web's major)
-cd apps/mobile
+cd apps/consumer
 npm install react-hook-form @hookform/resolvers zod@^4.6.7
 npx expo install --check        # report only; do NOT accept SDK upgrades as part of this change
 npx expo customize metro.config.js   # then add watchFolders/nodeModulesPaths per ARCHITECTURE.md §2.1
@@ -128,7 +128,7 @@ npx expo start --ios
 ### 4.4 EAS setup (once accounts exist, MB5)
 
 ```sh
-cd apps/mobile  && npx eas-cli@latest login && npx eas-cli@latest init && npx eas-cli@latest build:configure
+cd apps/consumer  && npx eas-cli@latest login && npx eas-cli@latest init && npx eas-cli@latest build:configure
 cd ../partner   && npx eas-cli@latest init && npx eas-cli@latest build:configure
 npx eas-cli@latest credentials       # upload APNs key / FCM v1 JSON interactively — never commit them
 npx eas-cli@latest build --profile preview --platform all
@@ -137,7 +137,7 @@ npx eas-cli@latest build --profile preview --platform all
 ### 4.5 Running the existing Consumer app locally (works today)
 
 ```sh
-cd apps/mobile
+cd apps/consumer
 npm install
 echo "EXPO_PUBLIC_API_BASE_URL=http://localhost:3000" > .env   # local web server; must be https for real devices
 npx expo start --ios         # or --android
@@ -169,7 +169,7 @@ npx expo start --ios         # or --android
 - The SecureStore key is unchanged (`last-promise.session.v1`), so stored sessions survive the update.
 - The app's API client now sends `Authorization: Bearer` whenever a session token exists. No token can exist until M3.
 
-**Dependencies (`apps/mobile`):**
+**Dependencies (`apps/consumer`):**
 - Added `react-hook-form@^7.93.0`, `@hookform/resolvers@^7.0.21` (peer `react-hook-form ^7.55`, `zod ^3.25 || ^4`) and `zod@^4.6.7` (same version as the website). npm also added `@standard-schema/utils` as a dependency of the resolvers.
 - No existing package changed version; the lockfile only re-nested `ajv@6` under eslint.
 - Expo SDK 58 pins are unchanged. `npx expo install --check` and Expo Doctor still report the same pre-existing SDK 58 patch and minor drift (`expo` 58.1.3, `expo-router` 58.1.0, `react-native` 0.88.2 and others); it was deliberately not upgraded.

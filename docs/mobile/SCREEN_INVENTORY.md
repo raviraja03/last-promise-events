@@ -1,6 +1,6 @@
 # Screen Inventory (consumer app)
 
-Routes are under `apps/mobile/src/app/`. "Verified" means rendered on Android and inspected after the redesign (screenshot in `screenshots/after/`).
+Routes are under `apps/consumer/src/app/`. "Verified" means rendered on Android and inspected after the redesign (screenshot in `screenshots/after/`).
 
 | Route | Screen | Primary action | Key components | Verified |
 |---|---|---|---|---|

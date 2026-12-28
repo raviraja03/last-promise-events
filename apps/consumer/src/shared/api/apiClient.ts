@@ -1,6 +1,6 @@
 import { ApiError, createApiClient, NetworkError } from '@lp/api-client';
 
-import { useSessionStore } from '@/features/auth/state/useSessionStore';
+import { useSessionStore } from '@/shared/session/useSessionStore';
 import { environment, requireApiBaseUrl } from '@/shared/config/environment';
 import { useConnectivity } from '@/shared/connectivity';
 

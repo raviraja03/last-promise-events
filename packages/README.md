@@ -31,4 +31,4 @@ ui-native      → brand
 - **Imports.** Import other packages by their `@lp/*` name, never by relative `../` paths. Bare imports (`react`, `zod`, …) resolve to the consuming app's own `node_modules`.
 - **Platform.** `brand`, `utils`, `contracts` and `api-client` must stay platform-neutral: no React Native, Node or DOM-only APIs beyond `fetch`.
 - **No placeholders.** Add code here only when an app or the server uses it.
-- **Checks.** Run them with `npm run typecheck` and `npm run lint` in `apps/mobile`; both include these packages.
+- **Checks.** Run them with `npm run typecheck` and `npm run lint` in `apps/consumer`; both include these packages.

@@ -13,7 +13,7 @@ npm run start
 
 Then use `npm run ios` or `npm run android` with the corresponding simulator or device configured. Native builds require the local Xcode or Android toolchain, or an Expo development build.
 
-Local API: create `apps/mobile/.env.local` (gitignored) with `EXPO_PUBLIC_API_BASE_URL=http://localhost:3300` and run the website (`npm run dev` at the repository root). On the Android emulator `localhost` is the emulator itself, so forward both ports first:
+Local API: create `apps/consumer/.env.local` (gitignored) with `EXPO_PUBLIC_API_BASE_URL=http://localhost:3300` and run the website (`npm run dev` at the repository root). On the Android emulator `localhost` is the emulator itself, so forward both ports first:
 
 ```sh
 adb reverse tcp:8081 tcp:8081   # Metro

@@ -1,6 +1,6 @@
 # Component Library
 
-Shared components live in `packages/ui-native/src` (exported from `@lp/ui-native`). App-specific compositions live in `apps/mobile/src/shared/ui`. A live catalogue with sample data is at the dev-only route `/dev/components` (Profile → Development only → Component library). It is guarded by `Stack.Protected guard={__DEV__}`, so it is absent from production builds.
+Shared components live in `packages/ui-native/src` (exported from `@lp/ui-native`). App-specific compositions live in `apps/consumer/src/shared/ui`. A live catalogue with sample data is at the dev-only route `/dev/components` (Profile → Development only → Component library). It is guarded by `Stack.Protected guard={__DEV__}`, so it is absent from production builds.
 
 ## Brief name → implementation
 
@@ -29,7 +29,7 @@ The brief's `App*` names map to the existing, shorter names. They were kept rath
 | EmptyState / ErrorState | `EmptyState`, `ErrorState` | | Icon, sentence, one action |
 | OfflineBanner | `OfflineBanner` | OfflineBanner.tsx | Driven by `shared/connectivity.ts` |
 | FormError | `FormError` | Notice.tsx | Also `Notice` (info/success/warning/error with title) |
-| VendorCard, EventCard, BookingCard, QuotationCard | same | apps/mobile/src/shared/ui/cards.tsx | App-specific: depend on API types |
+| VendorCard, EventCard, BookingCard, QuotationCard | same | apps/consumer/src/shared/ui/cards.tsx | App-specific: depend on API types |
 | StatusTimeline | `StatusTimeline` | StatusTimeline.tsx | done / current / upcoming steps with optional timestamps |
 | MetricCard | `MetricCard` | MetricCard.tsx | For the partner app; `null` renders "—", never a made-up number |
 | Calendar | `MonthCalendar`, `DateField` | Calendar.tsx, DateField.tsx | Marks booked/blocked/event; date-only ISO helpers |

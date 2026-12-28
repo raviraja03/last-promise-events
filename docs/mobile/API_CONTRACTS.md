@@ -46,7 +46,7 @@
 | 429 | `RATE_LIMITED`, plus a `Retry-After` header |
 | 503 | `SERVICE_UNAVAILABLE` (for example, no database configured) |
 
-The existing `apps/mobile/src/shared/api/apiClient.ts` reads top-level `message`, `error` and `code`. `@lp/api-client` will read `error.code`, `error.message` and `error.fields`.
+The existing `apps/consumer/src/shared/api/apiClient.ts` reads top-level `message`, `error` and `code`. `@lp/api-client` will read `error.code`, `error.message` and `error.fields`.
 
 ## 2. Shared types (from `@lp/contracts`)
 

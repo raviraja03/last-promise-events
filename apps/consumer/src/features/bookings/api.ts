@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 
 import type { BookingView, Page } from '@lp/contracts';
 
-import { useInvalidateMarketplace } from '@/features/enquiries/api';
+import { useInvalidateMarketplace } from '@/shared/api/useInvalidateMarketplace';
 import { api } from '@/shared/api/apiClient';
 
 export const useBookings = (enabled = true) => useQuery({ queryKey: ['bookings'], queryFn: () => api.get<Page<BookingView>>('/bookings', { limit: 50 }).then((r) => r.items), enabled });

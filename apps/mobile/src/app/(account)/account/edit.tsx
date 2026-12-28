@@ -46,12 +46,12 @@ function EditForm({ me }: { me: Me }) {
       <Controller control={control} name="city" render={({ field }) => <TextField error={errors.city?.message} label="City" onBlur={field.onBlur} onChangeText={field.onChange} value={field.value} />} />
       <Controller control={control} name="phone" render={({ field }) => <TextField error={errors.phone?.message} hint="Include the country code, e.g. +91 98765 43210." inputMode="tel" label="Phone" onBlur={field.onBlur} onChangeText={field.onChange} value={field.value} />} />
       <Controller control={control} name="preferredContactMethod" render={({ field }) => <ChipGroup label="Vendors should contact me by" onChange={(v) => v && field.onChange(v)} options={contactMethods.map((m) => ({ value: m, label: LABELS[m] }))} value={field.value} />} />
-      <Button disabled={isSubmitting} label={isSubmitting ? 'Saving…' : 'Save'} onPress={() => void submit()} />
+      <Button label="Save" loading={isSubmitting} onPress={() => void submit()} />
     </>
   );
 }
 
 export default function EditProfileScreen() {
   const me = useMe();
-  return <Screen align="top" edges={['bottom']}><QueryView query={me}>{(user) => <EditForm me={user} />}</QueryView></Screen>;
+  return <Screen edges={['bottom']}><QueryView query={me}>{(user) => <EditForm me={user} />}</QueryView></Screen>;
 }

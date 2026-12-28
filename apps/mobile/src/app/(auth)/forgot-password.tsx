@@ -27,7 +27,7 @@ export default function ForgotPasswordScreen() {
     <FormScreen eyebrow="Account help" title="Reset your password" intro="We'll email you a 6-digit code to choose a new password.">
       {formError ? <Notice message={formError} tone="error" /> : null}
       <Controller control={control} name="email" render={({ field }) => <TextField autoCapitalize="none" autoComplete="email" error={errors.email?.message} inputMode="email" label="Email" onBlur={field.onBlur} onChangeText={field.onChange} value={field.value} />} />
-      <Button disabled={isSubmitting} label={isSubmitting ? 'Sending…' : 'Send code'} onPress={() => void onSubmit()} />
+      <Button label="Send code" loading={isSubmitting} onPress={() => void onSubmit()} />
     </FormScreen>
   );
 }

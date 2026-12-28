@@ -1,69 +1,64 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@lp/brand';
+import { createStyles, useTheme } from './theme';
 
 export type ScreenProps = PropsWithChildren<{
   /**
-   * Safe-area edges to pad. Defaults to top and bottom; pass `['top']` on screens inside a tab
-   * bar that already handles the bottom inset.
+   * Safe-area edges to pad. Defaults to top and bottom. Pass `['top']` inside the tab bar, and
+   * `['bottom']` under a native stack header (the header handles the top).
    */
   edges?: readonly Edge[];
-  /** `center` (default) centres short content such as Welcome; `top` is for content pages. */
+  /** `center` centres short content (auth forms); `top` (default) is for content pages. */
   align?: 'center' | 'top';
-  /** Pull to refresh (content pages). */
+  /** Pull to refresh. */
   refreshing?: boolean;
   onRefresh?: () => void;
-  /** Pinned below the scroll area (for example a primary action or message composer). */
+  /** Pinned below the scroll area (primary action, message composer). Keyboard-aware. */
   footer?: ReactNode;
+  /** Full-bleed content (for a hero band): removes the horizontal gutter and top padding. */
+  bleed?: boolean;
 }>;
 
-/** Full-screen brand background with safe-area padding, keyboard avoidance and scrolling. */
-export function Screen({ children, edges = ['top', 'bottom'], align = 'center', refreshing, onRefresh, footer }: ScreenProps) {
+/** AppScreen: themed background, safe areas, keyboard avoidance, scrolling and pull to refresh. */
+export function Screen({ children, edges = ['top', 'bottom'], align = 'top', refreshing, onRefresh, footer, bleed }: ScreenProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  // When the screen doesn't pad the bottom edge itself, the pinned footer must clear the home indicator.
+  const footerInset = edges.includes('bottom') ? undefined : { paddingBottom: Math.max(insets.bottom, 8) };
   return (
     <SafeAreaView edges={edges} style={styles.safeArea}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView
-          contentContainerStyle={align === 'center' ? styles.content : styles.topContent}
+          contentContainerStyle={[align === 'center' ? styles.centered : styles.top, bleed && styles.bleed]}
+          contentInsetAdjustmentBehavior="never"
+          keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
-          refreshControl={onRefresh ? <RefreshControl onRefresh={onRefresh} refreshing={Boolean(refreshing)} tintColor={colors.accent} /> : undefined}
+          refreshControl={onRefresh ? <RefreshControl colors={[colors.accent]} onRefresh={onRefresh} progressBackgroundColor={colors.surface} refreshing={Boolean(refreshing)} tintColor={colors.accent} /> : undefined}
         >
-          {children}
+          <View style={styles.inner}>{children}</View>
         </ScrollView>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? <View style={[styles.footer, footerInset]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  safeArea: {
-    backgroundColor: colors.background,
-    flex: 1,
-  },
-  content: {
-    alignItems: 'center',
-    flex: 1,
-    flexGrow: 1,
-    justifyContent: 'center',
-    width: '100%',
-  },
-  topContent: {
-    flexGrow: 1,
-    gap: spacing.md,
-    paddingBottom: spacing.xl,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    width: '100%',
-  },
+const useStyles = createStyles((t) => ({
+  flex: { flex: 1 },
+  safeArea: { backgroundColor: t.colors.background, flex: 1 },
+  centered: { flexGrow: 1, justifyContent: 'center', padding: t.spacing.gutter },
+  top: { flexGrow: 1, paddingBottom: t.spacing.xxl, paddingHorizontal: t.spacing.gutter, paddingTop: t.spacing.md },
+  bleed: { paddingHorizontal: 0, paddingTop: 0 },
+  inner: { alignSelf: 'center', gap: t.spacing.md, maxWidth: t.layout.maxContentWidth, width: '100%' },
   footer: {
-    borderTopColor: 'rgba(214, 173, 96, 0.25)',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    alignItems: 'center',
+    backgroundColor: t.colors.background,
+    borderTopColor: t.colors.border,
+    borderTopWidth: t.borders.width,
+    paddingHorizontal: t.spacing.gutter,
+    paddingVertical: t.spacing.sm,
   },
-});
+}));

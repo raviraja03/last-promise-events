@@ -1,18 +1,27 @@
 /**
- * Motion timing in milliseconds, matching the durations used on the website
- * (0.2s–1s transitions, ease-out). Always honour the OS "reduce motion" setting:
- * use `durations.none` when it is enabled, as the website does.
+ * Motion. Short and functional: nothing delays an action. When the OS "reduce motion" setting is
+ * on, components use `durations.none` and skip non-essential movement (they check
+ * `useReducedMotion`).
  */
 export const durations = {
   none: 0,
-  fast: 200,
-  base: 300,
-  slow: 600,
-  emphasis: 1000,
+  instant: 100,
+  fast: 180,
+  base: 260,
+  slow: 420,
 } as const;
 
-/** Cubic-bezier control points; `easeOut` is the CSS `ease-out` curve. */
+/** Cubic-bezier control points. */
 export const easings = {
-  easeOut: [0, 0, 0.58, 1],
-  standard: [0.25, 0.1, 0.25, 1],
+  /** Entering elements. */
+  easeOut: [0.16, 1, 0.3, 1],
+  /** Elements moving within the screen. */
+  standard: [0.2, 0, 0, 1],
+  /** Leaving elements. */
+  easeIn: [0.4, 0, 1, 1],
+} as const;
+
+/** Spring for sheets and drag release (react-native Animated / Reanimated). */
+export const springs = {
+  sheet: { damping: 28, stiffness: 260, mass: 1 },
 } as const;

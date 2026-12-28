@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@lp/brand';
-import { AppText, ChipGroup, EmptyState, ErrorState, LoadingState, TextField, TextLink } from '@lp/ui-native';
+import {
+  AppText, BottomSheet, Button, Chip, ChipGroup, createStyles, EmptyState, ErrorState, IconButton, PageHeader,
+  SearchBar, SkeletonList, TextField, TextLink, useTheme,
+} from '@lp/ui-native';
 
 import { useCategories, useVendorSearch } from '@/features/catalog/api';
 import { errorMessage } from '@/shared/api/apiClient';
-import { VendorCardView } from '@/shared/ui/VendorCardView';
+import { VendorCard } from '@/shared/ui/cards';
 
 function useDebounced<T>(value: T, ms = 350) {
   const [debounced, setDebounced] = useState(value);
@@ -19,10 +21,13 @@ function useDebounced<T>(value: T, ms = 350) {
 const ALL = '__all__';
 
 export default function ExploreScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ category?: string }>();
   const [q, setQ] = useState('');
   const [city, setCity] = useState('');
-  const [showCity, setShowCity] = useState(false);
+  const [cityDraft, setCityDraft] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [category, setCategory] = useState<string | undefined>(params.category);
   // A category chosen on Home arrives as a route param; adopt it when it changes.
   const [lastParam, setLastParam] = useState(params.category);
@@ -31,7 +36,7 @@ export default function ExploreScreen() {
     if (params.category) setCategory(params.category);
   }
 
-  const filters = { q: useDebounced(q.trim()) || undefined, city: useDebounced(city.trim()) || undefined, category };
+  const filters = { q: useDebounced(q.trim()) || undefined, city: city.trim() || undefined, category };
   const categories = useCategories();
   const search = useVendorSearch(filters);
   const vendors = search.data?.pages.flatMap((p) => p.items) ?? [];
@@ -40,6 +45,7 @@ export default function ExploreScreen() {
   function clearFilters() {
     setQ('');
     setCity('');
+    setCityDraft('');
     setCategory(undefined);
   }
 
@@ -51,18 +57,25 @@ export default function ExploreScreen() {
         keyExtractor={(v) => v.id}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={search.isPending ? <LoadingState label="Finding vendors" /> : search.isError ? <ErrorState message={errorMessage(search.error)} onAction={() => void search.refetch()} /> : (
-          <View>
-            <EmptyState description={filtered ? 'Try another search, city or category.' : 'Verified vendors will appear here as they join.'} title="No vendors found" />
-            {filtered ? <TextLink accessibilityRole="button" label="Clear filters" onPress={clearFilters} /> : null}
-          </View>
+        ListEmptyComponent={search.isPending ? <SkeletonList count={4} label="Finding vendors" /> : search.isError ? <ErrorState message={errorMessage(search.error)} onAction={() => void search.refetch()} title="Couldn't load vendors" /> : (
+          <EmptyState
+            actionLabel={filtered ? 'Clear filters' : undefined}
+            description={filtered ? 'Try another search, city or category.' : 'Verified vendors will appear here as they join.'}
+            icon="search"
+            onAction={filtered ? clearFilters : undefined}
+            title="No vendors found"
+          />
         )}
-        ListFooterComponent={search.isFetchingNextPage ? <ActivityIndicator color={colors.accent} /> : undefined}
+        ListFooterComponent={search.isFetchingNextPage ? <ActivityIndicator color={colors.accent} style={styles.more} /> : undefined}
         ListHeaderComponent={
           <View style={styles.header}>
-            <AppText tone="accent" variant="eyebrow">VERIFIED VENDORS</AppText>
-            <AppText accessibilityRole="header" variant="title">Explore</AppText>
-            <TextField autoCorrect={false} label="Search" onChangeText={setQ} placeholder="Florals, photographers, venues…" returnKeyType="search" value={q} />
+            <PageHeader eyebrow="Verified vendors" title="Explore" />
+            <View style={styles.searchRow}>
+              <View style={styles.flex}>
+                <SearchBar label="Search vendors" onChangeText={setQ} onClear={() => setQ('')} placeholder="Florists, venues, photographers…" value={q} />
+              </View>
+              <IconButton badge={city ? 1 : undefined} icon="filter" label="Filters" onPress={() => { setCityDraft(city); setFiltersOpen(true); }} variant="tonal" />
+            </View>
             {categories.data ? (
               <ChipGroup
                 onChange={(v) => setCategory(v === ALL ? undefined : v)}
@@ -71,12 +84,10 @@ export default function ExploreScreen() {
                 value={category ?? ALL}
               />
             ) : null}
-            {showCity || city ? (
-              <TextField autoCorrect={false} label="City" onChangeText={setCity} placeholder="Jaipur, Udaipur, Mumbai…" value={city} />
-            ) : <TextLink accessibilityRole="button" label="+ Filter by city" onPress={() => setShowCity(true)} />}
+            {city ? <View style={styles.applied}><Chip icon="location" label={city} onPress={() => setCity('')} role="button" /><AppText tone="muted" variant="caption">Tap to remove</AppText></View> : null}
             {!search.isPending && vendors.length ? (
               <View style={styles.resultRow}>
-                <AppText tone="muted" variant="bodySmall">{vendors.length}{search.hasNextPage ? '+' : ''} vendor{vendors.length === 1 ? '' : 's'}</AppText>
+                <AppText accessibilityLiveRegion="polite" tone="muted" variant="bodySmall">{vendors.length}{search.hasNextPage ? '+' : ''} verified vendor{vendors.length === 1 ? '' : 's'}</AppText>
                 {filtered ? <TextLink accessibilityRole="button" label="Clear filters" onPress={clearFilters} /> : null}
               </View>
             ) : null}
@@ -86,15 +97,28 @@ export default function ExploreScreen() {
         onEndReachedThreshold={0.5}
         onRefresh={() => void search.refetch()}
         refreshing={search.isRefetching && !search.isFetchingNextPage}
-        renderItem={({ item }) => <VendorCardView vendor={item} />}
+        renderItem={({ item }) => <VendorCard vendor={item} />}
       />
+      <BottomSheet
+        footer={<Button label="Show vendors" onPress={() => { setCity(cityDraft.trim()); setFiltersOpen(false); }} />}
+        onClose={() => setFiltersOpen(false)}
+        title="Filters"
+        visible={filtersOpen}
+      >
+        <TextField autoCorrect={false} label="City" onChangeText={setCityDraft} onSubmitEditing={() => { setCity(cityDraft.trim()); setFiltersOpen(false); }} placeholder="Jaipur, Udaipur, Mumbai…" returnKeyType="done" value={cityDraft} />
+        <AppText tone="muted" variant="bodySmall">Vendors based in or travelling to this city.</AppText>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { backgroundColor: colors.background, flex: 1 },
-  list: { gap: spacing.md, padding: spacing.lg },
-  header: { gap: spacing.md },
-  resultRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-});
+const useStyles = createStyles((t) => ({
+  safe: { backgroundColor: t.colors.background, flex: 1 },
+  list: { alignSelf: 'center', gap: t.spacing.md, maxWidth: t.layout.maxContentWidth, paddingBottom: t.spacing.xxl, paddingHorizontal: t.spacing.gutter, width: '100%' },
+  header: { gap: t.spacing.md, paddingTop: t.spacing.md },
+  searchRow: { alignItems: 'center', flexDirection: 'row', gap: t.spacing.sm },
+  flex: { flex: 1 },
+  applied: { alignItems: 'center', flexDirection: 'row', gap: t.spacing.sm },
+  resultRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 32 },
+  more: { marginVertical: t.spacing.md },
+}));

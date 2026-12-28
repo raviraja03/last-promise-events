@@ -22,12 +22,12 @@ export default function ChangePasswordScreen() {
     }
   });
   return (
-    <Screen align="top" edges={['bottom']}>
+    <Screen edges={['bottom']}>
       <Notice message="Other devices signed in to your account will be signed out." />
       {formError ? <Notice message={formError} tone="error" /> : null}
       <Controller control={control} name="currentPassword" render={({ field }) => <TextField autoComplete="current-password" error={errors.currentPassword?.message} label="Current password" onChangeText={field.onChange} secureTextEntry value={field.value} />} />
       <Controller control={control} name="newPassword" render={({ field }) => <TextField autoComplete="new-password" error={errors.newPassword?.message} hint="At least 12 characters." label="New password" onChangeText={field.onChange} secureTextEntry textContentType="newPassword" value={field.value} />} />
-      <Button disabled={isSubmitting} label={isSubmitting ? 'Saving…' : 'Change password'} onPress={() => void submit()} />
+      <Button label="Change password" loading={isSubmitting} onPress={() => void submit()} />
     </Screen>
   );
 }

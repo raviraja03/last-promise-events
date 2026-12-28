@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { accessibility, colors, palette, radii, spacing, typography } from '@lp/brand';
-import { AppText, ErrorState, LoadingState, TextLink } from '@lp/ui-native';
+import { accessibility } from '@lp/brand';
+import { AppText, createStyles, ErrorState, FormError, Icon, SkeletonList, TextLink, useTheme } from '@lp/ui-native';
 
 import { useMarkRead, useMessages, useSendMessage } from '@/features/inbox/api';
 import { errorMessage } from '@/shared/api/apiClient';
 import { formatTimestamp } from '@/shared/format';
 
 export default function ChatScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { id, title, enquiryId } = useLocalSearchParams<{ id: string; title?: string; enquiryId?: string }>();
   const messages = useMessages(id);
   const send = useSendMessage(id);
@@ -19,6 +21,7 @@ export default function ChatScreen() {
   const [sendError, setSendError] = useState<string | null>(null);
   const items = messages.data?.pages.flatMap((p) => p.items) ?? [];
   const newestId = items[0]?.id;
+  const canSend = Boolean(draft.trim()) && !send.isPending;
 
   // Mark as read whenever a newer message is shown.
   useEffect(() => { if (newestId) markRead.mutate(); }, [newestId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -34,33 +37,36 @@ export default function ChatScreen() {
     <SafeAreaView edges={['bottom']} style={styles.safe}>
       <Stack.Screen options={{
         title: title ?? 'Conversation',
-        headerRight: enquiryId ? () => <TextLink label="Details" onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: enquiryId } })} /> : undefined,
+        headerRight: enquiryId ? () => <TextLink accessibilityHint="Opens the enquiry for this conversation" label="Details" onPress={() => router.push({ pathname: '/enquiry/[id]', params: { id: enquiryId } })} /> : undefined,
       }} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0} style={styles.flex}>
-        {messages.isPending ? <LoadingState label="Loading messages" /> : messages.isError ? <ErrorState message={errorMessage(messages.error)} onAction={() => void messages.refetch()} /> : (
+        {messages.isPending ? <View style={styles.pad}><SkeletonList count={3} label="Loading messages" /></View> : messages.isError ? <ErrorState message={errorMessage(messages.error)} onAction={() => void messages.refetch()} title="Couldn't load messages" /> : (
           <FlatList
             contentContainerStyle={styles.list}
             data={items}
             inverted
+            keyboardDismissMode="interactive"
             keyExtractor={(m) => m.id}
             ListFooterComponent={messages.isFetchingNextPage ? <ActivityIndicator color={colors.accent} /> : undefined}
             onEndReached={() => { if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage(); }}
             renderItem={({ item }) => item.senderSide === 'SYSTEM' ? (
-              <AppText accessibilityRole="text" style={styles.system} tone="muted" variant="caption">{item.body}</AppText>
+              <View style={styles.system}>
+                <AppText align="center" tone="muted" variant="caption">{item.body}</AppText>
+              </View>
             ) : (
-              <View accessibilityLabel={`${item.mine ? 'You' : item.senderName}: ${item.body}`} style={[styles.bubble, item.mine ? styles.mine : styles.theirs]}>
-                {!item.mine ? <AppText tone="accent" variant="eyebrow">{item.senderName.toUpperCase()}</AppText> : null}
-                <AppText style={item.mine ? styles.mineText : null} variant="bodySmall">{item.body}</AppText>
-                <AppText style={[styles.time, item.mine && styles.mineTime]} variant="caption">{formatTimestamp(item.createdAt)}</AppText>
+              <View accessibilityLabel={`${item.mine ? 'You' : item.senderName}, ${formatTimestamp(item.createdAt)}: ${item.body}`} accessible style={[styles.bubble, item.mine ? styles.mine : styles.theirs]}>
+                {!item.mine ? <AppText tone="accent" variant="caption">{item.senderName}</AppText> : null}
+                <AppText tone={item.mine ? 'onPrimary' : 'text'} variant="body">{item.body}</AppText>
+                <AppText style={styles.time} tone={item.mine ? 'onPrimary' : 'muted'} variant="caption">{formatTimestamp(item.createdAt)}</AppText>
               </View>
             )}
           />
         )}
-        {sendError ? <AppText accessibilityRole="alert" style={styles.error} variant="bodySmall">{sendError}</AppText> : null}
+        {sendError ? <View style={styles.pad}><FormError message={sendError} /></View> : null}
         <View style={styles.composer}>
-          <TextInput accessibilityLabel="Message" maxLength={4000} multiline onChangeText={setDraft} placeholder="Write a message" placeholderTextColor={palette.taupe} selectionColor={colors.accent} style={styles.input} value={draft} />
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !draft.trim() || send.isPending }} disabled={!draft.trim() || send.isPending} onPress={submit} style={[styles.send, (!draft.trim() || send.isPending) && styles.sendDisabled]}>
-            <AppText tone="onAccent" variant="label">{send.isPending ? '…' : 'Send'}</AppText>
+          <TextInput accessibilityLabel="Message" maxLength={4000} multiline onChangeText={setDraft} placeholder="Write a message" placeholderTextColor={colors.textMuted} selectionColor={colors.accent} style={styles.input} value={draft} />
+          <Pressable accessibilityLabel="Send message" accessibilityRole="button" accessibilityState={{ disabled: !canSend, busy: send.isPending }} disabled={!canSend} onPress={submit} style={[styles.send, !canSend && styles.sendDisabled]}>
+            {send.isPending ? <ActivityIndicator color={colors.onPrimary} size="small" /> : <Icon color={colors.onPrimary} name="send" />}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -68,20 +74,18 @@ export default function ChatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { backgroundColor: colors.background, flex: 1 },
+const useStyles = createStyles((t) => ({
+  safe: { backgroundColor: t.colors.background, flex: 1 },
   flex: { flex: 1 },
-  list: { gap: spacing.sm, padding: spacing.md },
-  bubble: { borderRadius: 14, gap: 2, maxWidth: '82%', paddingHorizontal: 14, paddingVertical: 10 },
-  mine: { alignSelf: 'flex-end', backgroundColor: colors.accent },
-  theirs: { alignSelf: 'flex-start', backgroundColor: 'rgba(248, 245, 239, 0.08)' },
-  mineText: { color: palette.espresso },
-  time: { color: palette.stone, fontSize: 11, textAlign: 'right' },
-  mineTime: { color: palette.espresso, opacity: 0.7 },
-  system: { alignSelf: 'center', fontSize: 12, maxWidth: '90%', paddingVertical: spacing.sm, textAlign: 'center' },
-  composer: { alignItems: 'flex-end', borderTopColor: 'rgba(214, 173, 96, 0.25)', borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: spacing.sm, padding: spacing.sm },
-  input: { ...typography.bodySmall, borderColor: 'rgba(214, 173, 96, 0.45)', borderRadius: radii.sm, borderWidth: 1, color: colors.text, flex: 1, maxHeight: 120, minHeight: accessibility.minTouchTarget, paddingHorizontal: spacing.md, paddingVertical: 12 },
-  send: { alignItems: 'center', backgroundColor: colors.accent, borderRadius: radii.sm, justifyContent: 'center', minHeight: accessibility.minTouchTarget, paddingHorizontal: spacing.md },
-  sendDisabled: { opacity: 0.45 },
-  error: { color: '#F2A7A7', paddingHorizontal: spacing.md },
-});
+  pad: { padding: t.spacing.md },
+  list: { gap: t.spacing.sm, padding: t.spacing.md },
+  bubble: { borderRadius: t.radii.lg, gap: 2, maxWidth: '82%', paddingHorizontal: 14, paddingVertical: 10 },
+  mine: { alignSelf: 'flex-end', backgroundColor: t.colors.primary, borderBottomRightRadius: t.radii.sm },
+  theirs: { alignSelf: 'flex-start', backgroundColor: t.colors.surface, borderBottomLeftRadius: t.radii.sm, borderColor: t.colors.border, borderWidth: t.borders.width },
+  time: { opacity: 0.8, textAlign: 'right' },
+  system: { alignSelf: 'center', backgroundColor: t.colors.surfaceSunken, borderRadius: t.radii.md, marginVertical: t.spacing.xs, maxWidth: '90%', paddingHorizontal: t.spacing.md, paddingVertical: t.spacing.sm },
+  composer: { alignItems: 'flex-end', backgroundColor: t.colors.background, borderTopColor: t.colors.border, borderTopWidth: t.borders.width, flexDirection: 'row', gap: t.spacing.sm, padding: t.spacing.sm },
+  input: { ...t.typography.body, backgroundColor: t.colors.surface, borderColor: t.colors.borderStrong, borderRadius: 24, borderWidth: t.borders.width, color: t.colors.text, flex: 1, maxHeight: 120, minHeight: accessibility.minTouchTarget, paddingHorizontal: t.spacing.md, paddingTop: 12, paddingBottom: 12 },
+  send: { alignItems: 'center', backgroundColor: t.colors.primary, borderRadius: t.radii.full, height: accessibility.minTouchTarget, justifyContent: 'center', width: accessibility.minTouchTarget },
+  sendDisabled: { opacity: t.opacity.disabled },
+}));

@@ -1,7 +1,8 @@
-import { ApiError, createApiClient } from '@lp/api-client';
+import { ApiError, createApiClient, NetworkError } from '@lp/api-client';
 
 import { useSessionStore } from '@/features/auth/state/useSessionStore';
 import { environment, requireApiBaseUrl } from '@/shared/config/environment';
+import { useConnectivity } from '@/shared/connectivity';
 
 const client = createApiClient({
   getBaseUrl: requireApiBaseUrl,
@@ -18,12 +19,15 @@ function withQuery(path: string, query?: Query) {
 async function send<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
   const hadToken = Boolean(useSessionStore.getState().session);
   try {
-    return await client.request<T>(`/api/v1${path}`, {
+    const result = await client.request<T>(`/api/v1${path}`, {
       method,
       headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    useConnectivity.getState().setOffline(false);
+    return result;
   } catch (error) {
+    useConnectivity.getState().setOffline(error instanceof NetworkError);
     // The stored session expired or was revoked elsewhere: drop it so the app shows signed-out state.
     if (hadToken && error instanceof ApiError && error.status === 401) await useSessionStore.getState().clearSession();
     throw error;

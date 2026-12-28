@@ -35,7 +35,7 @@ export default function ResetPasswordScreen() {
       {formError ? <Notice message={formError} tone="error" /> : null}
       <Controller control={control} name="code" render={({ field }) => <TextField autoComplete="one-time-code" error={errors.code?.message} inputMode="numeric" label="Code" maxLength={6} onBlur={field.onBlur} onChangeText={field.onChange} textContentType="oneTimeCode" value={field.value} />} />
       <Controller control={control} name="newPassword" render={({ field }) => <TextField autoComplete="new-password" error={errors.newPassword?.message} hint="At least 12 characters." label="New password" onBlur={field.onBlur} onChangeText={field.onChange} secureTextEntry textContentType="newPassword" value={field.value} />} />
-      <Button disabled={isSubmitting} label={isSubmitting ? 'Saving…' : 'Save and sign in'} onPress={() => void onSubmit()} />
+      <Button label="Save and sign in" loading={isSubmitting} onPress={() => void onSubmit()} />
     </FormScreen>
   );
 }

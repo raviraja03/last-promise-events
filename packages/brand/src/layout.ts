@@ -1,35 +1,68 @@
-/** Spacing scale (points). `page` is the horizontal screen padding. */
+/** Spacing scale (points, 4-based). `gutter` is the horizontal screen padding. */
 export const spacing = {
+  xxs: 2,
+  xs: 4,
   sm: 8,
   md: 16,
   lg: 24,
   xl: 32,
   xxl: 48,
-  page: 28,
-} as const;
-
-export const radii = {
-  /** Buttons, inputs, cards. */
-  sm: 4,
-  /** Fully rounded (pills, circular marks); the web uses `rounded-full` the same way. */
-  full: 9999,
-} as const;
-
-export const borders = {
-  width: 1,
+  xxxl: 64,
+  gutter: 20,
 } as const;
 
 /**
- * Elevation. Values are CSS box-shadow strings, which React Native (0.76+) and the web both accept.
- * `raised` is the website's card shadow (`shadow-[0_18px_70px_rgba(37,35,34,0.08)]`).
+ * Corner radii. Restrained on purpose: controls are nearly square like the website's buttons,
+ * cards and images are softly rounded, only sheets and pills are large.
  */
-export const shadows = {
-  none: 'none',
-  raised: '0 18px 70px rgba(37, 35, 34, 0.08)',
+export const radii = {
+  none: 0,
+  sm: 4, // buttons, inputs
+  md: 8, // cards, images
+  lg: 16, // bottom sheets, dialogs
+  full: 9999, // chips, avatars, badges
 } as const;
 
-/** Content widths that keep text and buttons readable on tablets. */
+export const borders = {
+  hairline: 0.5,
+  width: 1,
+  strong: 1.5,
+  focus: 2,
+} as const;
+
+/**
+ * Elevation (CSS box-shadow strings; React Native 0.76+ and the web accept them). Used sparingly:
+ * most surfaces are separated by tone and hairlines, not shadows.
+ */
+export const elevation = {
+  none: 'none',
+  /** Floating controls on imagery, toasts. */
+  raised: '0 1px 2px rgba(8, 8, 8, 0.06), 0 8px 24px rgba(8, 8, 8, 0.08)',
+  /** Bottom sheets and dialogs. */
+  overlay: '0 -4px 32px rgba(8, 8, 8, 0.16)',
+} as const;
+
+/** @deprecated use `elevation`. Kept for code written before the M1 design system. */
+export const shadows = { none: elevation.none, raised: elevation.raised } as const;
+
+export const iconSizes = {
+  sm: 16,
+  md: 20,
+  lg: 24,
+  xl: 32,
+} as const;
+
+export const opacity = {
+  disabled: 0.4,
+  pressed: 0.82,
+  /** Darkening over photography so text on it stays AA. */
+  imageScrim: 0.55,
+} as const;
+
+/** Content widths that keep text and controls readable on tablets and large phones. */
 export const layout = {
-  maxContentWidth: 360,
-  maxTextWidth: 340,
+  maxContentWidth: 640,
+  maxTextWidth: 560,
+  /** Height of the brand hero band (before safe-area inset). */
+  heroMinHeight: 360,
 } as const;

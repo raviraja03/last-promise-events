@@ -34,7 +34,7 @@ export default function LoginScreen() {
       {formError ? <Notice message={formError} tone="error" /> : null}
       <Controller control={control} name="email" render={({ field }) => <TextField autoCapitalize="none" autoComplete="email" error={errors.email?.message} inputMode="email" label="Email" onBlur={field.onBlur} onChangeText={field.onChange} textContentType="emailAddress" value={field.value} />} />
       <Controller control={control} name="password" render={({ field }) => <TextField autoComplete="current-password" error={errors.password?.message} label="Password" onBlur={field.onBlur} onChangeText={field.onChange} onSubmitEditing={() => void onSubmit()} returnKeyType="go" secureTextEntry textContentType="password" value={field.value} />} />
-      <Button disabled={isSubmitting} label={isSubmitting ? 'Signing in…' : 'Log in'} onPress={() => void onSubmit()} />
+      <Button label="Log in" loading={isSubmitting} onPress={() => void onSubmit()} size="lg" />
       <Link asChild href="/forgot-password"><TextLink label="Forgot your password?" /></Link>
       <Link asChild href="/register" replace><TextLink label="New here? Create an account" /></Link>
     </FormScreen>

@@ -34,8 +34,11 @@ const LABELS: Record<string, string> = {
 
 export const statusLabel = (status: string) => LABELS[status] ?? status.toLowerCase().replace(/_/g, ' ');
 
-export function statusTone(status: string): 'accent' | 'muted' | 'danger' {
-  if (['DECLINED', 'WITHDRAWN', 'CLOSED', 'EXPIRED', 'SUPERSEDED', 'CANCELLED', 'CANCELLED_BY_CONSUMER', 'CANCELLED_BY_VENDOR'].includes(status)) return 'danger';
-  if (['COMPLETED', 'VIEWED', 'NEW', 'PLANNING'].includes(status)) return 'muted';
-  return 'accent';
+/** Badge tone for a status: green when settled, amber when someone must act, red when stopped. */
+export function statusTone(status: string): 'accent' | 'neutral' | 'success' | 'warning' | 'danger' {
+  if (['CONFIRMED', 'BOOKED', 'ACCEPTED', 'COMPLETED'].includes(status)) return 'success';
+  if (['SENT', 'PENDING_VENDOR_CONFIRMATION'].includes(status)) return 'warning';
+  if (['DECLINED', 'CANCELLED_BY_VENDOR'].includes(status)) return 'danger';
+  if (['QUOTED', 'RESPONDED'].includes(status)) return 'accent';
+  return 'neutral';
 }

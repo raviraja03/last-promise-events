@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
 
-import { headerOptions } from '@/shared/ui/headerOptions';
+import { useHeaderOptions } from '@/shared/ui/headerOptions';
 
 export default function AccountLayout() {
+  const headerOptions = useHeaderOptions();
   return (
     <Stack screenOptions={{ ...headerOptions, title: '' }}>
       <Stack.Screen name="event/new" options={{ title: 'New event' }} />

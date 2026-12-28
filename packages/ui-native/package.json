@@ -2,12 +2,16 @@
   "name": "@lp/ui-native",
   "version": "0.0.0",
   "private": true,
-  "description": "React Native components built on @lp/brand tokens, shared by the Consumer and Partner apps.",
+  "description": "React Native components built on @lp/brand tokens, shared by the Consumer and Partner apps. Theme-aware (light and dark).",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "peerDependencies": {
     "react": "19.3.0",
     "react-native": "0.88.1",
-    "react-native-safe-area-context": "~5.11.1"
+    "react-native-safe-area-context": "~5.11.1",
+    "expo-haptics": "~58.0.8",
+    "expo-image": "~58.0.19",
+    "expo-symbols": "~58.0.5",
+    "react-native-reanimated": "4.7.1"
   }
 }

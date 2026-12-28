@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { Screen } from '@lp/ui-native';
+import { Screen, useToast } from '@lp/ui-native';
 
 import { useEvent, useSaveEvent } from '@/features/events/api';
 import { EventForm } from '@/features/events/EventForm';
@@ -10,10 +10,11 @@ export default function EditEventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const event = useEvent(id);
   const save = useSaveEvent(id);
+  const toast = useToast();
   return (
-    <Screen align="top" edges={['bottom']}>
+    <Screen edges={['bottom']}>
       <QueryView query={event}>
-        {(e) => <EventForm initial={e} onSubmit={async (input) => { await save.mutateAsync(input); router.back(); }} submitLabel="Save changes" />}
+        {(e) => <EventForm initial={e} onSubmit={async (input) => { await save.mutateAsync(input); toast.show('Changes saved'); router.back(); }} submitLabel="Save changes" />}
       </QueryView>
     </Screen>
   );

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import type React from 'react';
+import { View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 
-import { colors, radii, spacing } from '@lp/brand';
 import { budgetRangeLabels, budgetRanges, type EventInput, type EventView } from '@lp/contracts';
-import { AppText, Button, ChipGroup, DateField, Notice, TextField } from '@lp/ui-native';
+import { AppText, Button, Checkbox, ChipGroup, createStyles, DateField, Divider, FormError, Notice, TextField } from '@lp/ui-native';
 
 import { applyApiError } from '@/shared/forms';
 
@@ -36,13 +36,26 @@ export function toEventInput(v: z.output<typeof schema>): EventInput {
   };
 }
 
-export function EventForm({ initial, submitLabel, onSubmit }: { initial?: EventView; submitLabel: string; onSubmit: (input: EventInput) => Promise<unknown> }) {
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.group}>
+      <AppText accessibilityRole="header" tone="accent" variant="eyebrow">{title}</AppText>
+      {children}
+    </View>
+  );
+}
+
+/** `defaultEventType` pre-fills the type (for example from an occasion tile on Home). */
+export function EventForm({ initial, defaultEventType, submitLabel, onSubmit }: { initial?: EventView; defaultEventType?: string; submitLabel: string; onSubmit: (input: EventInput) => Promise<unknown> }) {
+  const styles = useStyles();
+  const startType = initial?.eventType ?? defaultEventType ?? '';
   const [formError, setFormError] = useState<string | null>(null);
-  const [otherChosen, setOtherChosen] = useState(Boolean(initial && !(EVENT_TYPES as readonly string[]).includes(initial.eventType)));
+  const [otherChosen, setOtherChosen] = useState(Boolean(startType && !(EVENT_TYPES as readonly string[]).includes(startType)));
   const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Form, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
-      title: initial?.title ?? '', eventType: initial?.eventType ?? '', eventDate: initial?.eventDate ?? '', dateFlexible: initial?.dateFlexible ?? false,
+      title: initial?.title ?? '', eventType: startType, eventDate: initial?.eventDate ?? '', dateFlexible: initial?.dateFlexible ?? false,
       city: initial?.city ?? '', location: initial?.location ?? '', expectedGuests: initial?.expectedGuests ? String(initial.expectedGuests) : '',
       budgetRange: initial?.budgetRange ?? undefined, notes: initial?.notes ?? '',
     },
@@ -58,39 +71,40 @@ export function EventForm({ initial, submitLabel, onSubmit }: { initial?: EventV
   return (
     <View style={styles.form}>
       {formError ? <Notice message={formError} tone="error" /> : null}
-      <Controller control={control} name="title" render={({ field }) => <TextField error={errors.title?.message} label="Event name" onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Our wedding" value={field.value} />} />
-      <Controller control={control} name="eventType" render={({ field }) => {
-        const preset = (EVENT_TYPES as readonly string[]).includes(field.value) && field.value !== 'Other';
-        const chip = preset ? field.value : otherChosen || field.value ? 'Other' : undefined;
-        return (
-          <View style={styles.gap}>
-            <ChipGroup label="Type of event" onChange={(v) => { setOtherChosen(v === 'Other'); field.onChange(v && v !== 'Other' ? v : ''); }} options={EVENT_TYPES.map((t) => ({ value: t, label: t }))} value={chip} />
-            {chip === 'Other' ? <TextField error={errors.eventType?.message} label="What kind of event?" onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Mehendi, sangeet, product launch…" value={field.value} /> : null}
-            {chip !== 'Other' && errors.eventType ? <Notice message={errors.eventType.message ?? ''} tone="error" /> : null}
-          </View>
-        );
-      }} />
-      <Controller control={control} name="eventDate" render={({ field }) => <DateField error={errors.eventDate?.message} hint="Optional. Leave empty if you haven't fixed a date yet." label="Date" onChange={field.onChange} placeholder="Choose the date" value={field.value} />} />
-      <Controller control={control} name="dateFlexible" render={({ field }) => (
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: field.value }} onPress={() => field.onChange(!field.value)} style={styles.toggle}>
-          <View style={[styles.box, field.value && styles.boxOn]}>{field.value ? <AppText tone="onAccent" variant="label">✓</AppText> : null}</View>
-          <AppText variant="bodySmall">The date is flexible</AppText>
-        </Pressable>
-      )} />
-      <Controller control={control} name="city" render={({ field }) => <TextField error={errors.city?.message} label="City" onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Jaipur" value={field.value} />} />
-      <Controller control={control} name="location" render={({ field }) => <TextField error={errors.location?.message} hint="Optional. Venue or area, if known." label="Venue / location" onBlur={field.onBlur} onChangeText={field.onChange} value={field.value} />} />
-      <Controller control={control} name="expectedGuests" render={({ field }) => <TextField error={errors.expectedGuests?.message} hint="Optional." inputMode="numeric" label="Expected guests" onBlur={field.onBlur} onChangeText={field.onChange} value={field.value} />} />
-      <Controller control={control} name="budgetRange" render={({ field }) => <ChipGroup allowClear label="Budget (optional)" onChange={field.onChange} options={budgetRanges.map((b) => ({ value: b, label: budgetRangeLabels[b] }))} value={field.value} />} />
-      <Controller control={control} name="notes" render={({ field }) => <TextField error={errors.notes?.message} hint="Optional. Anything vendors should know." label="Notes" multiline onBlur={field.onBlur} onChangeText={field.onChange} value={field.value} />} />
-      <Button disabled={isSubmitting} label={isSubmitting ? 'Saving…' : submitLabel} onPress={() => void submit()} />
+      <Group title="The occasion">
+        <Controller control={control} name="title" render={({ field }) => <TextField error={errors.title?.message} label="Event name" onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Priya & Arjun's wedding" value={field.value} />} />
+        <Controller control={control} name="eventType" render={({ field }) => {
+          const preset = (EVENT_TYPES as readonly string[]).includes(field.value) && field.value !== 'Other';
+          const chip = preset ? field.value : otherChosen || field.value ? 'Other' : undefined;
+          return (
+            <View style={styles.gap}>
+              <ChipGroup label="Type of event" onChange={(v) => { setOtherChosen(v === 'Other'); field.onChange(v && v !== 'Other' ? v : ''); }} options={EVENT_TYPES.map((t) => ({ value: t, label: t }))} value={chip} />
+              {chip === 'Other' ? <TextField error={errors.eventType?.message} label="What kind of event?" onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Mehendi, sangeet, product launch…" value={field.value} /> : null}
+              {chip !== 'Other' && errors.eventType ? <FormError message={errors.eventType.message ?? ''} /> : null}
+            </View>
+          );
+        }} />
+      </Group>
+      <Divider />
+      <Group title="When and where">
+        <Controller control={control} name="eventDate" render={({ field }) => <DateField error={errors.eventDate?.message} hint="Leave empty if the date isn't fixed yet." label="Date" onChange={field.onChange} optional placeholder="Choose the date" value={field.value} />} />
+        <Controller control={control} name="dateFlexible" render={({ field }) => <Checkbox checked={field.value} label="The date is flexible" onChange={field.onChange} />} />
+        <Controller control={control} name="city" render={({ field }) => <TextField autoComplete="off" error={errors.city?.message} label="City" onBlur={field.onBlur} onChangeText={field.onChange} placeholder="Jaipur" value={field.value} />} />
+        <Controller control={control} name="location" render={({ field }) => <TextField error={errors.location?.message} hint="Venue or area, if known." label="Venue or area" onBlur={field.onBlur} onChangeText={field.onChange} optional value={field.value} />} />
+      </Group>
+      <Divider />
+      <Group title="Details for vendors">
+        <Controller control={control} name="expectedGuests" render={({ field }) => <TextField error={errors.expectedGuests?.message} inputMode="numeric" label="Expected guests" onBlur={field.onBlur} onChangeText={field.onChange} optional placeholder="300" value={field.value} />} />
+        <Controller control={control} name="budgetRange" render={({ field }) => <ChipGroup allowClear label="Budget" onChange={field.onChange} options={budgetRanges.map((b) => ({ value: b, label: budgetRangeLabels[b] }))} value={field.value} />} />
+        <Controller control={control} name="notes" render={({ field }) => <TextField error={errors.notes?.message} hint="Theme, must-haves, anything vendors should know." label="Notes" multiline onBlur={field.onBlur} onChangeText={field.onChange} optional value={field.value} />} />
+      </Group>
+      <Button label={submitLabel} loading={isSubmitting} onPress={() => void submit()} size="lg" />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  form: { gap: spacing.md },
-  gap: { gap: spacing.sm },
-  toggle: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 44 },
-  box: { alignItems: 'center', borderColor: colors.accent, borderRadius: radii.sm, borderWidth: 1, height: 26, justifyContent: 'center', width: 26 },
-  boxOn: { backgroundColor: colors.accent },
-});
+const useStyles = createStyles((t) => ({
+  form: { gap: t.spacing.lg },
+  group: { gap: t.spacing.md },
+  gap: { gap: t.spacing.sm },
+}));

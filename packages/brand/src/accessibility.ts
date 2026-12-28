@@ -1,11 +1,16 @@
 /**
  * Accessibility rules shared by both apps.
- * - Touch targets: at least 48pt high (every existing button uses `minHeight: 48`).
- * - Text: never disable OS font scaling; layouts must wrap rather than clip.
- * - Contrast on `colors.background` (#252322), WCAG 2.x: ivory 14.4:1, stone 8.6:1,
- *   champagne 7.5:1 (all AA and AAA for normal text). Espresso on champagne is 7.5:1.
- * - Motion: when the OS "reduce motion" setting is on, use `durations.none`.
+ * - Touch targets: at least 48×48pt (Android) and never under 44pt (iOS). Small visual controls use
+ *   `hitSlop` to reach the target.
+ * - Text: never disable OS font scaling. Display variants cap growth (`maxScale`) and wrap.
+ * - Contrast (WCAG 2.2 AA): text ≥ 4.5:1, large text and control boundaries ≥ 3:1. Enforced for the
+ *   semantic tokens by `tests/brand-contrast.test.ts`.
+ * - Status is never colour alone: badges carry words, the timeline carries labels.
+ * - Motion: honour "reduce motion" (see motion.ts).
  */
 export const accessibility = {
   minTouchTarget: 48,
+  minTextContrast: 4.5,
+  minLargeTextContrast: 3,
+  minNonTextContrast: 3,
 } as const;

@@ -25,12 +25,12 @@ export default function DeleteAccountScreen() {
     }
   });
   return (
-    <Screen align="top" edges={['bottom']}>
+    <Screen edges={['bottom']}>
       <AppText accessibilityRole="header" variant="title">Delete your account</AppText>
       <AppText tone="muted">Your name, email, phone and saved vendors are removed and you are signed out on every device. Enquiry and booking records that vendors already hold are kept, without your contact details. This cannot be undone.</AppText>
       {formError ? <Notice message={formError} tone="error" /> : null}
       <Controller control={control} name="password" render={({ field }) => <TextField autoComplete="current-password" error={errors.password?.message} label="Confirm with your password" onChangeText={field.onChange} secureTextEntry value={field.value} />} />
-      <Button disabled={isSubmitting} label={isSubmitting ? 'Deleting…' : 'Permanently delete account'} onPress={() => void submit()} variant="secondary" />
+      <Button label="Permanently delete account" loading={isSubmitting} onPress={() => void submit()} variant="danger" />
     </Screen>
   );
 }

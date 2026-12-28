@@ -1,32 +1,44 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Link, router } from 'expo-router';
 
-import { layout, spacing } from '@lp/brand';
-import { AppText, Button, Logo, Screen, TextLink } from '@lp/ui-native';
+import { brandImages } from '@lp/brand';
+import { AppText, Band, Button, createStyles, Logo, TextLink } from '@lp/ui-native';
 
+import { useBandStatusBar } from '@/shared/ui/useBandStatusBar';
+
+/** Full-bleed brand moment over the website's hero photography. */
 export function WelcomeScreen() {
+  const styles = useStyles();
+  useBandStatusBar();
   return (
-    <Screen>
-      <View style={styles.content}>
-        <Logo style={styles.logo} />
-        <AppText style={styles.center} tone="accent" variant="eyebrow">EVENT EXPERIENCES · TECHNOLOGY</AppText>
-        <AppText accessibilityRole="header" style={[styles.center, styles.title]} variant="display">The experience{'\n'}begins here.</AppText>
-        <AppText style={styles.description} tone="muted">A considered space for the moments worth bringing to life.</AppText>
-        <View style={styles.actions}>
-          <Link asChild href="/login"><Button accessibilityRole="link" label="Log in" /></Link>
-          <Link asChild href="/register"><Button accessibilityRole="link" label="Create an account" variant="secondary" /></Link>
-          <TextLink label="Continue browsing" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
+    <View style={styles.root}>
+      <Band image={brandImages.hero} style={styles.band} underStatusBar>
+        <View style={styles.content}>
+          <Logo style={styles.logo} />
+          <View style={styles.copy}>
+            <AppText tone="accentOnBand" variant="eyebrow">Weddings · Celebrations · Brand experiences</AppText>
+            <AppText accessibilityRole="header" tone="onBand" variant="display">The experience begins here.</AppText>
+            <AppText tone="onBandMuted">Discover verified vendors, compare quotations and book with confidence — all in one place.</AppText>
+          </View>
+          <View style={styles.actions}>
+            <Link asChild href="/register"><Button accessibilityRole="link" label="Create an account" size="lg" variant="onBand" /></Link>
+            <Link asChild href="/login"><Button accessibilityRole="link" label="Log in" size="lg" variant="onBandSecondary" /></Link>
+            <View style={styles.browse}>
+              <TextLink accessibilityRole="button" center label="Continue browsing" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} tone="onBand" />
+            </View>
+          </View>
         </View>
-      </View>
-    </Screen>
+      </Band>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  content: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.page, width: '100%' },
-  logo: { height: 84, marginBottom: spacing.xl, maxWidth: layout.maxTextWidth, width: '100%' },
-  center: { textAlign: 'center' },
-  title: { marginTop: spacing.md },
-  description: { marginTop: spacing.md, maxWidth: 300, textAlign: 'center' },
-  actions: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.xl, width: '100%' },
-});
+const useStyles = createStyles((t) => ({
+  root: { backgroundColor: t.colors.band, flex: 1 },
+  content: { flex: 1, justifyContent: 'space-between', paddingBottom: t.spacing.xl },
+  logo: { alignSelf: 'flex-start', height: 48, width: 150 },
+  copy: { gap: t.spacing.md, marginTop: 'auto', paddingBottom: t.spacing.xl },
+  actions: { gap: t.spacing.sm },
+  band: { flex: 1 },
+  browse: { marginTop: t.spacing.sm },
+}));

@@ -1,13 +1,25 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { colors, palette } from '@lp/brand';
+import { fontFamilies } from '@lp/brand';
+import { useTheme } from '@lp/ui-native';
 
 import { useUnreadCount } from '@/features/inbox/api';
 
 export default function TabsLayout() {
   const unread = useUnreadCount();
+  const { colors } = useTheme();
+  const label = { fontFamily: fontFamilies.medium, fontSize: 12 };
   return (
-    <NativeTabs backgroundColor={palette.charcoal} iconColor={{ default: palette.stone, selected: colors.accent }} labelStyle={{ default: { color: palette.stone }, selected: { color: colors.accent } }} indicatorColor="rgba(214, 173, 96, 0.18)" labelVisibilityMode="labeled" rippleColor="rgba(214, 173, 96, 0.25)" tintColor={colors.accent}>
+    <NativeTabs
+      backgroundColor={colors.chrome}
+      badgeBackgroundColor={colors.primary}
+      iconColor={{ default: colors.textMuted, selected: colors.text }}
+      indicatorColor={colors.chromeIndicator}
+      labelStyle={{ default: { ...label, color: colors.textMuted }, selected: { ...label, color: colors.text } }}
+      labelVisibilityMode="labeled"
+      rippleColor={colors.surfaceSunken}
+      tintColor={colors.text}
+    >
       <NativeTabs.Trigger name="home">
         <NativeTabs.Trigger.Icon md="home" sf={{ default: 'house', selected: 'house.fill' }} />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
@@ -17,7 +29,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="events">
-        <NativeTabs.Trigger.Icon md="event" sf={{ default: 'calendar', selected: 'calendar' }} />
+        <NativeTabs.Trigger.Icon md="calendar_month" sf={{ default: 'calendar', selected: 'calendar' }} />
         <NativeTabs.Trigger.Label>My Events</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="inbox">

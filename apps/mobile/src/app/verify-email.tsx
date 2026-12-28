@@ -59,8 +59,8 @@ export default function VerifyEmailScreen() {
   return (
     <FormScreen eyebrow="One more step" title="Check your email" intro={`Enter the 6-digit code we sent to ${email}. It expires in 15 minutes.`}>
       {notice ? <Notice message={notice.message} tone={notice.tone} /> : null}
-      <Controller control={control} name="code" render={({ field }) => <TextField autoComplete="one-time-code" error={errors.code?.message} inputMode="numeric" label="Verification code" maxLength={6} onBlur={field.onBlur} onChangeText={field.onChange} onSubmitEditing={() => void onSubmit()} textContentType="oneTimeCode" value={field.value} />} />
-      <Button disabled={isSubmitting} label={isSubmitting ? 'Verifying…' : 'Verify email'} onPress={() => void onSubmit()} />
+      <Controller control={control} name="code" render={({ field }) => <TextField autoComplete="one-time-code" error={errors.code?.message} inputMode="numeric" label="Verification code" maxLength={6} placeholder="6-digit code" style={{ fontSize: 22, letterSpacing: 8 }} onBlur={field.onBlur} onChangeText={field.onChange} onSubmitEditing={() => void onSubmit()} textContentType="oneTimeCode" value={field.value} />} />
+      <Button label="Verify email" loading={isSubmitting} onPress={() => void onSubmit()} size="lg" />
       <TextLink accessibilityRole="button" label="Send a new code" onPress={() => void resend()} />
     </FormScreen>
   );

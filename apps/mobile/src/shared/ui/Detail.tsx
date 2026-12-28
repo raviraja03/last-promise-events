@@ -1,19 +1,19 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { spacing } from '@lp/brand';
-import { AppText } from '@lp/ui-native';
+import { AppText, createStyles } from '@lp/ui-native';
 
-/** Label/value line inside a card. */
+/** Label/value line inside a card. `strong` is for totals. */
 export function Detail({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  const styles = useStyles();
   return (
-    <View style={styles.detail}>
-      <AppText tone="muted" variant={strong ? 'body' : 'bodySmall'}>{label}</AppText>
-      <AppText style={styles.value} tone={strong ? 'accent' : 'text'} variant={strong ? 'heading' : 'bodySmall'}>{value}</AppText>
+    <View accessibilityLabel={`${label}: ${value}`} accessible style={styles.detail}>
+      <AppText tone="muted" variant={strong ? 'bodyStrong' : 'bodySmall'}>{label}</AppText>
+      <AppText style={styles.value} variant={strong ? 'amount' : 'bodySmall'}>{value}</AppText>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  detail: { alignItems: 'baseline', flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between' },
+const useStyles = createStyles((t) => ({
+  detail: { alignItems: 'baseline', flexDirection: 'row', gap: t.spacing.md, justifyContent: 'space-between', minHeight: 28 },
   value: { flex: 1, textAlign: 'right' },
-});
+}));

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { router, type Href } from 'expo-router';
 
 import type { NotificationView } from '@lp/contracts';
-import { AppText, Badge, Card, EmptyState, Screen } from '@lp/ui-native';
+import { Pressable, View } from 'react-native';
+
+import { AppText, createStyles, Divider, EmptyState, Icon, Screen, useTheme } from '@lp/ui-native';
 
 import { useMarkAllNotificationsRead, useNotifications } from '@/features/notifications/api';
 import { formatTimestamp } from '@/shared/format';
@@ -19,6 +21,8 @@ function target(n: NotificationView): Href | null {
 }
 
 export default function NotificationsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const notifications = useNotifications();
   const markAll = useMarkAllNotificationsRead();
   const unread = notifications.data?.unread ?? 0;
@@ -29,20 +33,45 @@ export default function NotificationsScreen() {
   useEffect(() => { if (unread > 0) markAll.mutate(); }, [unread > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Screen align="top" edges={['bottom']} onRefresh={() => void notifications.refetch()} refreshing={notifications.isRefetching}>
-      <QueryView query={notifications}>
-        {({ items }) => items.length ? items.map((n) => {
-          const href = target(n);
-          return (
-            <Card key={n.id} onPress={href ? () => router.push(href) : undefined}>
-              {freshIds?.has(n.id) ? <Badge label="New" /> : null}
-              <AppText variant="heading">{n.title}</AppText>
-              {n.body ? <AppText tone="muted" variant="bodySmall">{n.body}</AppText> : null}
-              <AppText tone="muted" variant="caption">{formatTimestamp(n.createdAt)}</AppText>
-            </Card>
-          );
-        }) : <EmptyState description="Updates about your enquiries, quotations and bookings appear here." title="You're all caught up" />}
+    <Screen edges={['bottom']} onRefresh={() => void notifications.refetch()} refreshing={notifications.isRefetching}>
+      <QueryView loadingLabel="Loading notifications" query={notifications}>
+        {({ items }) => items.length ? (
+          <View>
+            {items.map((n, i) => {
+              const href = target(n);
+              const fresh = freshIds?.has(n.id);
+              return (
+                <View key={n.id}>
+                  {i > 0 ? <Divider /> : null}
+                  <Pressable
+                    accessibilityLabel={`${fresh ? 'New. ' : ''}${n.title}. ${n.body ?? ''} ${formatTimestamp(n.createdAt)}`}
+                    accessibilityRole={href ? 'button' : 'text'}
+                    disabled={!href}
+                    onPress={href ? () => router.push(href) : undefined}
+                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                  >
+                    <View style={[styles.dot, fresh && styles.dotOn]} />
+                    <View style={styles.text}>
+                      <AppText variant={fresh ? 'heading' : 'body'}>{n.title}</AppText>
+                      {n.body ? <AppText tone="muted" variant="bodySmall">{n.body}</AppText> : null}
+                      <AppText tone="muted" variant="caption">{formatTimestamp(n.createdAt)}</AppText>
+                    </View>
+                    {href ? <Icon color={colors.textMuted} name="chevronRight" size="sm" /> : null}
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        ) : <EmptyState description="Updates about your enquiries, quotations and bookings appear here." icon="bell" title="You're all caught up" />}
       </QueryView>
     </Screen>
   );
 }
+
+const useStyles = createStyles((t) => ({
+  row: { alignItems: 'center', flexDirection: 'row', gap: t.spacing.md, paddingVertical: t.spacing.md },
+  pressed: { opacity: t.opacity.pressed },
+  dot: { borderRadius: t.radii.full, height: 8, width: 8 },
+  dotOn: { backgroundColor: t.colors.accent },
+  text: { flex: 1, gap: 2 },
+}));

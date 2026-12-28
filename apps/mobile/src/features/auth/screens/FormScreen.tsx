@@ -1,16 +1,16 @@
-import type { PropsWithChildren } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { PropsWithChildren, ReactNode } from 'react';
+import { View } from 'react-native';
 
-import { spacing } from '@lp/brand';
-import { AppText, Screen } from '@lp/ui-native';
+import { AppText, createStyles, Screen } from '@lp/ui-native';
 
-/** Top-aligned form page with an eyebrow, title and optional intro. */
-export function FormScreen({ eyebrow, title, intro, children }: PropsWithChildren<{ eyebrow?: string; title: string; intro?: string }>) {
+/** Form page under a native header: eyebrow, editorial title, intro, fields, optional pinned footer. */
+export function FormScreen({ eyebrow, title, intro, footer, children }: PropsWithChildren<{ eyebrow?: string; title: string; intro?: string; footer?: ReactNode }>) {
+  const styles = useStyles();
   return (
-    <Screen align="top" edges={['bottom']}>
+    <Screen edges={['bottom']} footer={footer}>
       <View style={styles.header}>
-        {eyebrow ? <AppText tone="accent" variant="eyebrow">{eyebrow.toUpperCase()}</AppText> : null}
-        <AppText accessibilityRole="header" variant="display">{title}</AppText>
+        {eyebrow ? <AppText tone="accent" variant="eyebrow">{eyebrow}</AppText> : null}
+        <AppText accessibilityRole="header" variant="title">{title}</AppText>
         {intro ? <AppText tone="muted">{intro}</AppText> : null}
       </View>
       <View style={styles.body}>{children}</View>
@@ -18,7 +18,7 @@ export function FormScreen({ eyebrow, title, intro, children }: PropsWithChildre
   );
 }
 
-const styles = StyleSheet.create({
-  header: { gap: spacing.sm, marginBottom: spacing.sm },
-  body: { gap: spacing.md },
-});
+const useStyles = createStyles((t) => ({
+  header: { gap: t.spacing.sm, marginBottom: t.spacing.sm },
+  body: { gap: t.spacing.md + 4 },
+}));

@@ -3,14 +3,13 @@ import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import type { BookingStatus } from '@lp/contracts';
-import { AppText, Avatar, Badge, BottomSheet, Button, Card, createStyles, Divider, ListRow, Notice, Screen, SectionHeader, StatusTimeline, TextField, useToast } from '@lp/ui-native';
+import { AppText, Avatar, Badge, BottomSheet, Button, Card, createStyles, Detail, Divider, ListRow, Notice, Screen, SectionHeader, StatusTimeline, TextField, useToast } from '@lp/ui-native';
 
 import { useEnquiry, useWithdrawEnquiry } from '@/features/enquiries/api';
 import { errorMessage, mediaUrl } from '@/shared/api/apiClient';
 import { formatDate, formatMoney, formatTimestamp, statusLabel, statusTone } from '@/shared/format';
 import { JOURNEY, journeyStep } from '@/shared/journey';
 import { QuotationCard } from '@/shared/ui/cards';
-import { Detail } from '@/shared/ui/Detail';
 import { QueryView } from '@/shared/ui/QueryView';
 import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 

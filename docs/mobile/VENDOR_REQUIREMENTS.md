@@ -1,7 +1,7 @@
 # Vendor App Requirements — "Last Promise Partner"
 
 **App:** `apps/partner`, bundle ID `com.lastpromise.partner` (to confirm, MB5).
-**Status:** App shell only (fonts, theme, providers, welcome screen). No other screen listed here exists yet.
+**Status:** First version built 2026-12-28: auth, business registration and profile, dashboard, leads, quotations, bookings, inbox, notifications, services. Not built: document and image uploads, portfolio, calendar, reviews, team, change password, delete account, push. See `apps/partner/README.md`.
 **Backend:** the same `/api/v1` and the same user accounts as the Consumer app.
 
 ## 1. Account model in the Partner app

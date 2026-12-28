@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
-import { AppText, createStyles } from '@lp/ui-native';
+import { AppText } from './AppText';
+import { createStyles } from './theme';
 
 /** Label/value line inside a card. `strong` is for totals. */
 export function Detail({ label, value, strong }: { label: string; value: string; strong?: boolean }) {

@@ -6,6 +6,9 @@ import { businessInclude, businessView } from "@/server/views";
 
 type Ctx = RouteContext<"/api/v1/businesses/[businessId]">;
 
+/** `undefined` leaves the column unchanged; an empty string clears it. */
+const emptyToNull = (value: string | undefined) => (value === undefined ? undefined : value || null);
+
 export const GET = route<Ctx>(async (request, context) => {
   const auth = await requireUser(request);
   const membership = await requireMembership(auth.user.id, (await context.params).businessId);
@@ -27,7 +30,7 @@ export const PATCH = route<Ctx>(async (request, context) => {
   if (input.primaryCategoryId && !(await prisma.serviceCategory.count({ where: { id: input.primaryCategoryId, active: true } }))) throw notFound("Category not found.");
   const business = await prisma.business.update({
     where: { id: membership.businessId },
-    data: { ...input, websiteUrl: input.websiteUrl === undefined ? undefined : input.websiteUrl || null },
+    data: { ...input, description: emptyToNull(input.description), contactPhone: emptyToNull(input.contactPhone), websiteUrl: emptyToNull(input.websiteUrl) },
     include: businessInclude,
   });
   return json(businessView(business, membership.role));

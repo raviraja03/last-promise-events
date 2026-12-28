@@ -43,7 +43,7 @@ lastpromiseevents/                 # Git root — ALSO the web app (unchanged)
 │  └─ utils/        @lp/utils        money (paise), dates, phone normalisation, references
 ├─ apps/
 │  ├─ consumer/                    # Consumer app
-│  └─ partner/                     # Vendor app (shell only so far)
+│  └─ partner/                     # Vendor app
 └─ docs/mobile/                    # this documentation set
 ```
 

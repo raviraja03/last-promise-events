@@ -20,6 +20,8 @@ async function load(request: Request, context: Ctx) {
 export const PATCH = route<Ctx>(async (request, context) => {
   const service = await load(request, context);
   const input = await readJson(request, serviceInputSchema);
+  // An unchanged category may have been retired since; only a new choice must be active.
+  if (input.categoryId !== service.categoryId && !(await db().serviceCategory.count({ where: { id: input.categoryId, active: true } }))) throw notFound("Category not found.");
   const updated = await db().vendorService.update({
     where: { id: service.id },
     data: { categoryId: input.categoryId, title: input.title, description: input.description ?? null, pricingType: input.pricingType, priceMinMinor: input.pricingType === "ON_REQUEST" ? null : toMinor(input.priceMin), priceMaxMinor: input.pricingType === "RANGE" ? toMinor(input.priceMax) : null, priceUnit: input.priceUnit ?? null, status: input.status },

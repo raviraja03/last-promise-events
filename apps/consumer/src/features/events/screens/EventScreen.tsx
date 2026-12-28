@@ -2,12 +2,11 @@ import { Alert, View } from 'react-native';
 import { Link, router, Stack, useLocalSearchParams } from 'expo-router';
 
 import { budgetRangeLabels } from '@lp/contracts';
-import { AppText, Avatar, Badge, Button, Card, createStyles, Divider, EmptyState, ListRow, Screen, SectionHeader, useToast } from '@lp/ui-native';
+import { AppText, Avatar, Badge, Button, Card, createStyles, Detail, Divider, EmptyState, ListRow, Screen, SectionHeader, useToast } from '@lp/ui-native';
 
 import { useDeleteEvent, useEvent, useEventEnquiries, useSaveEvent } from '@/features/events/api';
 import { errorMessage } from '@/shared/api/apiClient';
 import { formatDate, formatMoney, statusLabel, statusTone } from '@/shared/format';
-import { Detail } from '@/shared/ui/Detail';
 import { QueryView } from '@/shared/ui/QueryView';
 import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 

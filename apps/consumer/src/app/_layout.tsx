@@ -9,11 +9,10 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppProviders } from '@lp/mobile-core';
+import { AppProviders, useConnectivity } from '@lp/mobile-core';
 import { ErrorState, OfflineBanner, ThemeProvider, ToastProvider, useTheme } from '@lp/ui-native';
 
 import { useSessionStore } from '@/shared/session/useSessionStore';
-import { useConnectivity } from '@/shared/connectivity';
 import { useHeaderOptions } from '@/shared/ui/headerOptions';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);

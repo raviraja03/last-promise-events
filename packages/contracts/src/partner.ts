@@ -14,11 +14,18 @@ export const createBusinessSchema = z.strictObject({
 });
 export type CreateBusinessInput = z.input<typeof createBusinessSchema>;
 
+/** Only the fields sent are changed. `description`, `contactPhone` and `websiteUrl` are cleared with an empty string. */
 export const updateBusinessSchema = createBusinessSchema.partial().extend({
+  // Redeclared without the create-time default, which would erase the list when the field is omitted.
+  serviceAreas: z.array(z.string().trim().min(2).max(120)).max(20).optional(),
+  description: z.string().trim().max(5000).optional(),
+  contactPhone: z.union([z.literal(''), phoneSchema]).optional(),
   websiteUrl: z.union([z.url({ protocol: /^https$/ }).max(300), z.literal('')]).optional(),
   logoMediaId: z.uuid().nullable().optional(),
   coverMediaId: z.uuid().nullable().optional(),
 });
+
+export type UpdateBusinessInput = z.input<typeof updateBusinessSchema>;
 
 export const verificationDocumentTypes = ['GST_CERTIFICATE', 'PAN', 'BUSINESS_REGISTRATION', 'ID_PROOF', 'OTHER'] as const;
 export const submitVerificationSchema = z.strictObject({

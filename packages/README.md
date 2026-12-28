@@ -8,10 +8,10 @@ These are plain TypeScript source packages shared by the mobile apps and, later,
 | Package | Platform | Contents | Peer dependencies |
 |---|---|---|---|
 | `@lp/brand` | any | Design tokens: colours, typography, spacing, radii, borders, shadows, layout widths, motion, accessibility rules. The canonical logo file is `assets/last-promise-logo.png`, byte-identical to `public/images/last-promise-logo.png`. | — |
-| `@lp/utils` | any | Pure helpers (URL checks and joining). | — |
+| `@lp/utils` | any | Pure helpers: URL checks and joining, money and date formatting. | — |
 | `@lp/contracts` | any | zod schemas shared by the API and its clients. Today: the API error formats (v1 envelope and current website format). | zod 4 |
 | `@lp/api-client` | any (uses `fetch`) | `createApiClient()`: base URL, Bearer token, `ApiError` / `NetworkError` with `code`, `fields` and `requestId`. | via `@lp/contracts` |
-| `@lp/mobile-core` | React Native | SecureStore session storage, Zustand session store factory, `AppProviders` (safe area + TanStack Query). | react, expo-secure-store, zustand, @tanstack/react-query, react-native-safe-area-context |
+| `@lp/mobile-core` | React Native | SecureStore session storage, Zustand session store factory, `AppProviders` (safe area + TanStack Query), `createAppApi()` (the `/api/v1` client bound to the session), connectivity flag. | react, expo-secure-store, zustand, @tanstack/react-query, react-native-safe-area-context |
 | `@lp/ui-native` | React Native | `Screen` (safe area, keyboard, scroll), `AppText`, `Button`, `Logo`, `EmptyState`, `ErrorState`, `LoadingState`. | react, react-native, react-native-safe-area-context |
 
 ## Dependency direction
@@ -22,7 +22,7 @@ Nothing may import in the reverse direction, and apps are never imported by pack
 brand, utils            (leaf: no @lp imports)
 contracts      → utils? (currently none)
 api-client     → contracts, utils
-mobile-core    → (third-party only)
+mobile-core    → api-client
 ui-native      → brand
 ```
 

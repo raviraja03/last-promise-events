@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { AppText, Badge, BottomSheet, Button, Card, createStyles, Divider, Notice, Screen, TextField, useToast } from '@lp/ui-native';
+import { AppText, Badge, BottomSheet, Button, Card, createStyles, Detail, Divider, Notice, Screen, TextField, useToast } from '@lp/ui-native';
 
 import { useQuotation, useRespondToQuotation } from '@/features/enquiries/api';
 import { errorMessage } from '@/shared/api/apiClient';
 import { formatDate, formatMoney, statusLabel, statusTone } from '@/shared/format';
-import { Detail } from '@/shared/ui/Detail';
 import { QueryView } from '@/shared/ui/QueryView';
 import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 

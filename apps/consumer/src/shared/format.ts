@@ -1,27 +1,4 @@
-import type { Money } from '@lp/contracts';
-
-export function formatMoney(money: Money | null | undefined) {
-  if (!money) return '';
-  const rupees = money.amountMinor / 100;
-  return `₹${rupees.toLocaleString('en-IN', { maximumFractionDigits: Number.isInteger(rupees) ? 0 : 2, minimumFractionDigits: Number.isInteger(rupees) ? 0 : 2 })}`;
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** `2027-02-14` → `14 Feb 2027` (date-only values, no timezone shift). */
-export function formatDate(iso: string | null | undefined) {
-  if (!iso) return 'Date to be decided';
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  return `${d} ${MONTHS[(m ?? 1) - 1]} ${y}`;
-}
-
-export function formatTimestamp(iso: string) {
-  const date = new Date(iso);
-  const today = new Date();
-  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-  if (date.toDateString() === today.toDateString()) return time;
-  return `${date.getDate()} ${MONTHS[date.getMonth()]}, ${time}`;
-}
+export { formatDate, formatMoney, formatTimestamp } from '@lp/utils';
 
 const LABELS: Record<string, string> = {
   NEW: 'Sent', VIEWED: 'Seen', RESPONDED: 'Replied', QUOTED: 'Quoted', BOOKED: 'Booked', DECLINED: 'Declined', WITHDRAWN: 'Withdrawn', CLOSED: 'Closed',

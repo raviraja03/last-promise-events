@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { AppText, Badge, BottomSheet, Button, Card, createStyles, Divider, ListRow, Notice, Screen, SectionHeader, StatusTimeline, TextField, useToast } from '@lp/ui-native';
+import { AppText, Badge, BottomSheet, Button, Card, createStyles, Detail, Divider, ListRow, Notice, Screen, SectionHeader, StatusTimeline, TextField, useToast } from '@lp/ui-native';
 
 import { useBooking, useCancelBooking } from '@/features/bookings/api';
 import { errorMessage } from '@/shared/api/apiClient';
 import { formatDate, formatMoney, formatTimestamp, statusLabel, statusTone } from '@/shared/format';
 import { historyLabel } from '@/shared/journey';
-import { Detail } from '@/shared/ui/Detail';
 import { QueryView } from '@/shared/ui/QueryView';
 import { useRefreshOnFocus } from '@/shared/useRefreshOnFocus';
 

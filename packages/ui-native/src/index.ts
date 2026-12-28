@@ -30,6 +30,7 @@ export { Card, type CardProps } from './Card';
 export { Badge, type BadgeTone } from './Badge';
 export { Avatar, initials } from './Avatar';
 export { AppImage, type AppImageProps } from './AppImage';
+export { Detail } from './Detail';
 export { ListRow } from './ListRow';
 export { Stars } from './Stars';
 export { StatusTimeline, type TimelineStep } from './StatusTimeline';
